@@ -57,7 +57,7 @@ export default function TrendsPage() {
               label={`Distance from baseline for ${brand}`}
             />
             <p className="mt-3 text-xs text-slate">
-              Each week is measured against the previous {trend.data.window_weeks} normal weeks. The dashed lines at ±{trend.data.z_threshold} are the flagging threshold.
+              Each week is measured against the previous {trend.data.window_weeks} normal weeks. The dashed lines at ±{trend.data.z_threshold} are the flagging threshold. The first weeks have no score because there is not yet enough history to compare against.
               {first ? ` The first sustained alert (two flagged weeks in a row) began the week of ${fmtWeek(first, true)}.` : " No sustained alert (two flagged weeks in a row) has occurred."}
             </p>
           </Panel>

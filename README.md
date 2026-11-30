@@ -107,13 +107,13 @@ Run the pipeline first; the tests read the SQLite database it creates.
 
 ## How the summaries stay honest
 
-The statistics produce a verified draft. A small language model may only rewrite it in friendlier words. Any rewrite that quotes a number not in the data, or drops the key figures, is rejected and the rule-based text is shown instead. Every panel says who wrote it and lists the data it used. Details: docs/summarizer.md.
+The statistics produce a verified draft. A small language model may only rewrite it in friendlier words. Any rewrite that quotes a number not in the data, drops the key figures, or flips the direction of a change is rejected and the rule-based text is shown instead. Every panel says who wrote it and lists the data it used. Details: docs/summarizer.md.
 
 ## Limitations
 
 - The default dataset is synthetic. About 8% of its labels are random word noise, which caps both sentiment models near 92%, and the two models score identically. The bot classifier scores AUC 1.0 because the synthetic bots are easy to spot. None of these are real-world claims. Use `data.source: csv` in `config/config.yaml` for a real dataset.
 - A 3-sigma rule over many brand-weeks produces occasional false alarms, which is why alerts say "needs review".
-- The checks on AI-written text verify numbers, not every qualifier, so read the data behind a summary when it matters.
+- The checks on AI-written text cover invented numbers, dropped figures and reversed directions, but not every qualifier or which period a number belongs to, so read the data behind a summary when it matters.
 
 ## Credits
 

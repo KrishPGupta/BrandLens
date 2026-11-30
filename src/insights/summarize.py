@@ -61,9 +61,11 @@ def template_summary(f, focus="overview"):
 
     if first:
         change = rec["negative"] - base["negative"]
+        neg_move = "a rise" if change >= 0 else "a fall"
+        pos_move = "rose" if rec["positive"] >= base["positive"] else "fell"
         summary = (f"From the week of {_d(first)}, negative posts averaged {rec['negative']}% compared with "
-                   f"{base['negative']}% before, a change of {_sg(change)} points, while positive posts moved "
-                   f"from {base['positive']}% to {rec['positive']}%. The latest week ({_d(dr['latest_week']['week'])}) "
+                   f"{base['negative']}% before, {neg_move} of {abs(change):.1f} points, while positive posts "
+                   f"{pos_move} from {base['positive']}% to {rec['positive']}%. The latest week ({_d(dr['latest_week']['week'])}) "
                    f"shows {dr['latest_week']['negative']}% negative and {dr['latest_week']['positive']}% positive.")
     else:
         summary = (f"Over the {f['period']['weeks']} weeks to {_d(f['period']['last_week'])}, negative posts stayed "
@@ -84,14 +86,18 @@ def template_summary(f, focus="overview"):
 
     win = bo["window"]
     bot_pt = f"{bo['removed_pct']}% of this brand's posts came from suspected bot accounts and were set aside."
+    effect = ""
     if win["negative_before_filtering"] is not None and win["bot_share_pct"] and win["bot_share_pct"] > 1:
         gap = win["negative_after_filtering"] - win["negative_before_filtering"]
-        verdict = ("hid about " + f"{gap:.1f} points of the negative shift" if gap > 1 else
-                   "exaggerated the negative shift by about " + f"{-gap:.1f} points" if gap < -1 else
-                   "made little difference to the negative share")
-        bot_pt += (f" Since {_d(win['since'])}, bots made up {win['bot_share_pct']}% of posts; without filtering "
-                   f"negative would read {win['negative_before_filtering']}% instead of {win['negative_after_filtering']}%, "
-                   f"so bot activity {verdict}.")
+        move = f"from {win['negative_before_filtering']}% to {win['negative_after_filtering']}%"
+        if gap > 1:
+            verdict = f"Removing them raised the negative share {move} ({gap:.1f} points higher), so bot activity was pulling the negative share down."
+        elif gap < -1:
+            verdict = f"Removing them lowered the negative share {move} ({-gap:.1f} points lower), so bot activity was pushing the negative share up."
+        else:
+            verdict = f"Removing them made little difference to the negative share ({move})."
+        effect = f"Since {_d(win['since'])}, bots made up {win['bot_share_pct']}% of posts. {verdict}"
+        bot_pt += " " + effect
 
     words = f["top_words"]
     words_pt = None
@@ -127,7 +133,8 @@ def template_summary(f, focus="overview"):
 
     out = {"headline": head, "summary": summary,
            "key_points": [drift_pt, bot_pt] + ([words_pt] if words_pt else []) + [split_pt],
-           "watch_outs": watch, "next_steps": nxt}
+           "watch_outs": watch, "next_steps": nxt,
+           "locked": [effect] if (effect and focus in ("overview", "bots")) else []}
 
     if focus == "drift":
         out["key_points"] = [drift_pt,
@@ -136,13 +143,14 @@ def template_summary(f, focus="overview"):
                              split_pt]
     elif focus == "bots":
         out["headline"] = f"{b}: {bo['removed_pct']}% of posts were set aside as bot activity"
-        out["summary"] = bot_pt
+        first_sentence, _, rest = bot_pt.partition(". ")
+        out["summary"] = first_sentence.rstrip(".") + "."
         acc = (f"{bo['accounts_flagged']} of {bo['accounts_total']} accounts were flagged across all brands."
                if bo["accounts_flagged"] is not None else None)
-        out["key_points"] = [x for x in (bot_pt, acc) if x]
+        out["key_points"] = [x for x in (rest.strip(), acc) if x] or ["Flagged posts are kept in the data but excluded from sentiment."]
         out["watch_outs"] = ([w for w in watch if "demo" in w] +
                              ["Filtering is automatic: flagged posts are kept in the data but excluded from sentiment."])
-        out["next_steps"] = ["Compare the before and after lines on the chart; a wide gap means bots are distorting the raw feed."]
+        out["next_steps"] = ["Compare the before and after lines on the chart; a wide gap shows that bots are distorting the raw feed."]
     elif focus == "models":
         ms = f["models"]
         out["headline"] = "Both sentiment models score about the same" if f["models_identical"] else "How the sentiment models compare"
@@ -157,6 +165,9 @@ def template_summary(f, focus="overview"):
 
 
 # ------------------------------------------------------------------ LLM writer
+from src.insights.checks import (Locked, Misdated, Overstated, Reversed, Ungrounded, Vague, check_covers, check_direction,  # noqa: E402,F401
+                                 check_grounded, check_locked, check_period, check_tone, focus_facts)
+
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -170,14 +181,6 @@ SCHEMA = {
 }
 
 
-class Ungrounded(Exception):
-    """The AI text quoted a number that is not in the data."""
-
-
-class Vague(Exception):
-    """The AI text left out the key figures of the verified draft."""
-
-
 def _parse(text):
     m = re.search(r"\{.*\}", text, re.S)
     obj = json.loads(m.group(0))
@@ -189,73 +192,30 @@ def _parse(text):
     return out
 
 
-# ---- grounding check: AI text may only quote numbers that exist in the facts ----
-def _numbers(text):
-    return [float(x) for x in re.findall(r"\d+(?:\.\d+)?", text.replace(",", ""))]
-
-
-def _allowed_numbers(facts):
-    vals = []
-
-    def walk(o):
-        if isinstance(o, bool) or o is None:
-            return
-        if isinstance(o, (int, float)):
-            v = abs(float(o))                            # text often says "3.3 above" for a stored -3.3
-            vals.append(v)
-            if 0 < v <= 1:
-                vals.append(v * 100)                     # a stored 0.9166 is written as 91.7%
-        elif isinstance(o, str):
-            vals.extend(_numbers(o))
-        elif isinstance(o, dict):
-            for v in o.values():
-                walk(v)
-        elif isinstance(o, list):
-            for v in o:
-                walk(v)
-
-    walk(facts)
-    d, w = facts["drift"], facts["bots"]["window"]
-    for a, b in [(d["recent"]["negative"], d["baseline"]["negative"]),
-                 (d["recent"]["positive"], d["baseline"]["positive"]),
-                 (w["negative_after_filtering"], w["negative_before_filtering"]),
-                 (w["positive_after_filtering"], w["positive_before_filtering"])]:
-        if a is not None and b is not None:
-            vals.append(abs(a - b))                      # a change between two stored numbers is allowed
-    return vals
-
-
-def check_grounded(result, facts):
-    """Raise Ungrounded if the text quotes a percentage, decimal or large number that is not in the facts."""
-    allowed = _allowed_numbers(facts)
-    text = " ".join([result["headline"], result["summary"], *result["key_points"],
-                     *result["watch_outs"], *result["next_steps"]]).replace(",", "")
-    bad = []
-    for m in re.finditer(r"(\d+(?:\.\d+)?)(\s*%)?", text):
-        n = float(m.group(1))
-        if not ("." in m.group(1) or m.group(2) or n >= 13):
-            continue                                     # small whole numbers ("two weeks", "step 3") are not checked
-        if not any(abs(n - v) <= 0.051 or abs(n - round(v)) < 1e-9 for v in allowed):
-            bad.append(m.group(1))
-    if bad:
-        raise Ungrounded(", ".join(sorted(set(bad))[:4]))
-
-
-def check_covers(result, draft):
-    """Raise Vague if the AI text drops the key figures (percentages, decimals) of the verified draft."""
-    key = [float(m.group(1)) for m in re.finditer(r"(\d+(?:\.\d+)?)(\s*%)?", (draft["headline"] + " " + draft["summary"]).replace(",", ""))
-           if "." in m.group(1) or m.group(2)]
-    if not key:
-        return
-    text = " ".join([result["headline"], result["summary"], *result["key_points"]]).replace(",", "")
-    said = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", text)]
-    kept = sum(1 for n in key if any(abs(n - h) <= 0.051 or abs(round(n) - h) < 1e-9 for h in said))
-    need = min(2, len(key))
-    if kept < need:
-        raise Vague(f"only {kept} of {len(key)} key figures kept")
-
-
 # ---- providers ----
+def _without_locked(draft):
+    """The draft the AI may rewrite. Sentences that reason about bots being included or removed stay with the rules."""
+    locked = draft.get("locked") or []
+
+    def strip(text):
+        for sentence in locked:
+            text = text.replace(sentence, "")
+        return " ".join(text.split())
+
+    out = {k: v for k, v in draft.items() if k != "locked"}
+    out["headline"], out["summary"] = strip(out["headline"]), strip(out["summary"])
+    for k in ("key_points", "watch_outs", "next_steps"):
+        out[k] = [t for t in (strip(x) for x in out[k]) if t]
+    return out
+
+
+def _hide_window(fx):
+    """The AI does not see the with-bots versus without-bots figures; the rules write that sentence."""
+    if "bots" not in fx:
+        return fx
+    return {**fx, "bots": {k: v for k, v in fx["bots"].items() if k != "window"}}
+
+
 def _ollama_ready(icfg):
     """True when a local Ollama server is running and has the configured model."""
     import httpx
@@ -276,6 +236,8 @@ def _provider(cfg):
         "anthropic": lambda: bool(os.getenv("ANTHROPIC_API_KEY")),
     }
     want = icfg.get("provider", "auto")
+    if want == "none":
+        return None                                      # rule-based summaries only
     if want in has:
         return want if has[want]() else None
     for name in ("ollama", "anthropic"):
@@ -296,7 +258,7 @@ def _user_message(facts, focus, draft):
             f"{json.dumps(draft, indent=1)}\n\n"
             "TASK: Rewrite the draft in simpler, friendlier words for a non-technical reader. "
             "Keep the key numbers and keep the direction of every change (rose, fell). "
-            "Open the summary with the biggest change and its numbers. Never call a large change slight. "
+            "Open the summary with the biggest change and its numbers. Do not use words like significant, sharp, dramatic, slight or minor unless the draft uses them. "
             "You may shorten or merge points, but do not add facts that are not in the draft or FACTS.\n\n"
             f"FACTS:\n{json.dumps(facts, separators=(',', ':'))}")
 
@@ -351,12 +313,19 @@ def get_summary(facts, focus="overview", cfg=None, refresh=False):
         return {**_cache[key], "cached": True}
 
     draft = template_summary(facts, focus)              # verified by construction: the AI rewrites this, it does not analyse
+    ai_draft = _without_locked(draft)                    # reasoning about bots "included" vs "removed" stays with the rules
+    fx = _hide_window(focus_facts(facts, focus))         # each page may only use the facts that belong to it
     result, source, note = None, "template", None
     if provider:
         try:
-            result = _llm(facts, focus, cfg, provider, draft)
-            check_grounded(result, facts)                # the AI may only quote numbers that exist in the data
-            check_covers(result, draft)                  # and must keep the key figures, not stay vague
+            result = _llm(fx, focus, cfg, provider, ai_draft)
+            check_grounded(result, fx)                   # the AI may only quote numbers that exist in the data
+            check_covers(result, ai_draft)               # and must keep the key figures, not stay vague
+            check_direction(result, ai_draft)            # and must not flip the direction of a change
+            check_period(result, fx)                     # and must not put a number on the wrong period
+            check_tone(result, ai_draft)                 # and must not add drama the draft does not have
+            check_locked(result, draft)                  # and must leave the bot-effect sentence to the rules
+            result = {**result, "key_points": [*result["key_points"], *draft.get("locked", [])]}
             source = "llm"
         except Ungrounded as e:
             result = None
@@ -364,6 +333,18 @@ def get_summary(facts, focus="overview", cfg=None, refresh=False):
         except Vague as e:
             result = None
             note = f"The AI text left out the key figures ({e}), so a rule-based summary is shown."
+        except Reversed as e:
+            result = None
+            note = f"The AI text reversed the direction of a change ({e}), so a rule-based summary is shown."
+        except Misdated as e:
+            result = None
+            note = f"The AI text put a number on the wrong period ({e}), so a rule-based summary is shown."
+        except Locked as e:
+            result = None
+            note = f"The AI text described the effect of the bots, which only the rules may write ({e}), so a rule-based summary is shown."
+        except Overstated as e:
+            result = None
+            note = f"The AI text added tone or reasoning words the data does not support ({e}), so a rule-based summary is shown."
         except Exception as e:                           # never break the dashboard because the AI call failed
             result = None
             note = f"The AI summary was unavailable ({_describe(e)}), so a rule-based summary is shown."
@@ -371,7 +352,7 @@ def get_summary(facts, focus="overview", cfg=None, refresh=False):
         note = ("No AI provider is available (no API key set and no local model running), "
                 "so this summary was written by fixed rules from the same numbers.")
     if result is None:
-        result = draft
+        result = {k: v for k, v in draft.items() if k != "locked"}
 
     out = {**result, "source": source, "provider": provider if source == "llm" else None,
            "model": model if source == "llm" else None, "note": note,

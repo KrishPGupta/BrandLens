@@ -33,13 +33,13 @@ Open http://localhost:5173. After the demo: `brew services stop ollama`.
 4. **Bot filtering (1 min).** About 12.7% of all posts were set aside. Before and after bars differ; in the drift period bots were hiding about 5.7 points of the negative shift.
 5. **Explanations (1 min).** Pick a negative post. The sentiment word (for example "hate" or "scam") carries the weight; the brand name carries almost none.
 6. **Models (1 min).** Both models score 91.7% accuracy, F1 0.91. Say why they are identical (see below).
-7. **Brand switch and fallback (1 min).** Switch to Pulse (no weeks flagged) and Zenith (two isolated flags). To show the fallback, stop Ollama and click Regenerate: the panel switches to a rule-based summary with a note.
+7. **Brand switch and fallback (1 min).** Switch to Pulse (no weeks flagged) and Zenith (two consecutive flags in March). To show the fallback, stop Ollama and click Regenerate: the panel switches to a rule-based summary with a note.
 8. **API (30 s, optional).** Open http://localhost:8000/docs and run POST /api/predict with a sentence.
 
 ## Numbers to have ready
 
 - Dataset: 19,500 synthetic posts, 26 weeks, 3 brands, about 12.7% bot posts.
-- Nova: 11 of 26 weeks flagged, first sustained alert 21 Apr 2025. Pulse: 0 flagged. Zenith: 2 isolated weeks (10 and 17 Mar 2025).
+- Nova: 11 of 26 weeks flagged, first sustained alert 21 Apr 2025. Pulse: 0 flagged. Zenith: flagged in two consecutive weeks (10 and 17 Mar 2025), early in the series when the baseline held only 9 weeks; by the two-in-a-row rule that counts as a sustained alert.
 - Sentiment models: 91.7% accuracy, macro-F1 0.91 on 3,404 test posts; both make the same 284 errors (8.3%).
 - Bot classifier: AUC 1.0 on the synthetic data.
 

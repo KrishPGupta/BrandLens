@@ -42,7 +42,7 @@ def test_endpoint_falls_back_without_key():
 def test_llm_output_is_parsed_and_failures_fall_back(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     f = build_facts("Nova")
-    ok = summarize.template_summary(f, "overview")
+    ok = summarize._without_locked(summarize.template_summary(f, "overview"))
     monkeypatch.setattr(summarize, "_llm", lambda *a, **k: ok)
     assert summarize.get_summary(f, "overview")["source"] == "llm"
 
@@ -83,7 +83,7 @@ def test_ollama_path_end_to_end_with_a_fake_local_server(monkeypatch):
     from http.server import BaseHTTPRequestHandler, HTTPServer
 
     seen = {}
-    good = summarize.template_summary(build_facts("Nova"), "overview")      # a faithful rewrite of the draft
+    good = summarize._without_locked(summarize.template_summary(build_facts("Nova"), "overview"))      # a faithful rewrite of the draft
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -167,8 +167,8 @@ def test_vague_ai_text_is_rejected(monkeypatch):
 def test_a_faithful_rewrite_that_keeps_the_numbers_is_accepted(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "a")
     f = build_facts("Nova")
-    draft = summarize.template_summary(f, "overview")
-    rewrite = {**draft, "headline": "Nova's mood has turned sharply negative",
+    draft = summarize._without_locked(summarize.template_summary(f, "overview"))
+    rewrite = {**draft, "headline": "Nova's mood has turned negative",
                "summary": "Since " + draft["summary"].split("From the week of ", 1)[1]}
     summarize.check_grounded(rewrite, f)
     summarize.check_covers(rewrite, draft)
