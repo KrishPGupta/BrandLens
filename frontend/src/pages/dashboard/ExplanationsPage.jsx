@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useBrand } from "../../context/BrandContext";
 import { useFetch } from "../../lib/api";
+import HighlightedPost from "../../components/dashboard/HighlightedPost";
 import Panel from "../../components/dashboard/Panel";
 import { ErrorNote, Loading, PageHeader } from "../../components/dashboard/States";
 
@@ -17,7 +18,8 @@ function Detail({ postId }) {
 
   return (
     <div>
-      <p className="font-display text-xl text-ink-950">&ldquo;{data.text}&rdquo;</p>
+      <HighlightedPost text={data.text} tokens={data.tokens} />
+      <p className="mt-1 text-xs text-slate">Shading shows how much each word pushed the label: green supports it, red works against it, darker means stronger.</p>
       <p className="mt-2 text-sm text-slate">
         Predicted <strong style={{ color: COLOR[data.pred_label] }}>{data.pred_label}</strong> with {(data.confidence * 100).toFixed(0)}% confidence.
       </p>

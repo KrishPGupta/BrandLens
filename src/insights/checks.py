@@ -123,6 +123,11 @@ def _clauses(text):
     return [c.strip() for c in re.split(r"(?<=[.;!?])\s+|,\s+(?=(?:while|but|and|so|which)\b)", text) if c.strip()]
 
 
+def _clauses_of(fields):
+    for field in fields:
+        yield from _clauses(field)
+
+
 def _polarity(clause):
     words = set(re.findall(r"[a-z]+", clause.lower()))
     up, down = bool(words & _UP), bool(words & _DOWN)
@@ -137,12 +142,12 @@ def check_direction(result, draft):
     """Raise Reversed if a clause reuses a figure from the draft but flips its direction.
     A figure the draft itself uses in both directions (an average that appears in two sentences) is ambiguous and skipped."""
     ref = {}
-    for c in _clauses(" ".join([draft["summary"], *draft["key_points"]])):
+    for c in _clauses_of([draft["summary"], *draft["key_points"]]):
         p = _polarity(c)
         if p:
             for d in _decimals(c):
                 ref.setdefault(d, set()).add(p)
-    for c in _clauses(" ".join([result["summary"], *result["key_points"]])):
+    for c in _clauses_of([result["summary"], *result["key_points"]]):
         p, n = _polarity(c), _decimals(c)
         if not p or not n:
             continue
@@ -178,7 +183,7 @@ def check_locked(result, draft):
     """Raise Locked if a sentence ties bots to a change in sentiment. The draft's locked sentence says it already."""
     if not draft.get("locked"):
         return
-    for sentence in re.split(r"(?<=[.;!?])\s+", " ".join([result["summary"], *result["key_points"]])):
+    for sentence in (x for f in [result["summary"], *result["key_points"]] for x in re.split(r"(?<=[.;!?])\s+", f)):
         w = set(re.findall(r"[a-z]+", sentence.lower()))
         if (w & {"bot", "bots"}) and (w & {"negative", "positive", "sentiment"}) and (w & _EFFECT):
             raise Locked(sentence.strip()[:60])
@@ -195,7 +200,7 @@ def check_period(result, facts):
         return
     lw, base = d["latest_week"], d["baseline"]
     ok = [lw["negative"], lw["positive"], base["negative"], base["positive"]]
-    for c in _clauses(" ".join([result["headline"], result["summary"], *result["key_points"]])):
+    for c in _clauses_of([result["headline"], result["summary"], *result["key_points"]]):
         m = _THIS_WEEK.search(c.lower())
         if not m:
             continue

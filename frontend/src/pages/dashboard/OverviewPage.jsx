@@ -4,6 +4,7 @@ import { useBrand } from "../../context/BrandContext";
 import { useFetch } from "../../lib/api";
 import { fmtWeek, num, pct } from "../../lib/format";
 import AiSummary from "../../components/dashboard/AiSummary";
+import LineChart from "../../components/dashboard/LineChart";
 import Panel from "../../components/dashboard/Panel";
 import { ErrorNote, Loading, PageHeader, Stat } from "../../components/dashboard/States";
 
@@ -50,6 +51,23 @@ export default function OverviewPage() {
             <Stat value={overview.data.weeks_flagged} label="Weeks flagged for review" hint={`of ${trend.data.weeks.length} weeks`} />
             <Stat value={latest?.flag ? "Needs review" : "Normal"} label={`Latest week (${fmtWeek(latest?.week, true)})`} />
           </div>
+
+          <Panel label="Weekly sentiment" className="mt-6">
+            <LineChart
+              rows={trend.data.weeks}
+              series={[
+                { key: "negative", label: "Negative", color: "var(--color-neg)" },
+                { key: "positive", label: "Positive", color: "var(--color-pos)" },
+              ]}
+              label={`Weekly negative and positive share for ${brand}`}
+            />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate">
+              <span>Bot-flagged posts are excluded. Shaded weeks were flagged for review.</span>
+              <Link to="/dashboard/trends" className="font-medium text-brass-deep underline underline-offset-4">
+                Open the full trend
+              </Link>
+            </div>
+          </Panel>
 
           <div className="mt-6 grid gap-5 lg:grid-cols-2">
             <Panel label="Sentiment split">

@@ -186,3 +186,13 @@ def test_inference_and_drama_words_are_rejected(phrase):
     draft = summarize.template_summary(f, "bots")
     with pytest.raises(Overstated):
         check_tone({**draft, "summary": phrase}, draft)
+
+
+def test_a_past_alert_with_a_normal_latest_week_passes_the_period_check():
+    from src.insights.checks import check_period
+    f = copy.deepcopy(build_facts("Nova"))
+    f["drift"]["consecutive_flagged_weeks"] = 0
+    f["drift"]["latest_week"]["flagged"] = False
+    draft = summarize.template_summary(f, "overview")
+    assert "latest week is back to normal" in draft["headline"] and draft["summary"].startswith("From the week of")
+    check_period(draft, focus_facts(f, "overview"))            # the headline must not merge into the summary's first clause
