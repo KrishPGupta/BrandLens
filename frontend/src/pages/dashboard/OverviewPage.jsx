@@ -49,7 +49,7 @@ export default function OverviewPage() {
             <Stat value={num(overview.data.total)} label={withBots ? "Posts, bots included" : "Posts analysed"} hint="Bots excluded unless you switch them on" />
             <Stat value={pct(bots.data.removed_pct)} label="Set aside as bot activity" />
             <Stat value={overview.data.weeks_flagged} label="Weeks flagged for review" hint={`of ${trend.data.weeks.length} weeks`} />
-            <Stat value={latest?.flag ? "Needs review" : "Normal"} label={`Latest week (${fmtWeek(latest?.week, true)})`} />
+            <Stat value={<span className="text-2xl">{latest?.flag ? "Needs review" : "Normal"}</span>} label={`Latest week (${fmtWeek(latest?.week, true)})`} />
           </div>
 
           <Panel label="Weekly sentiment" className="mt-6">
@@ -111,7 +111,7 @@ export default function OverviewPage() {
                 ))}
               </ul>
               <Link to="/dashboard/trends" className="mt-4 inline-block text-sm font-medium text-brass-deep underline underline-offset-4">
-                See the full trend
+                See all flagged weeks
               </Link>
             </Panel>
           </div>

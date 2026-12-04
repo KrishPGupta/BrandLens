@@ -25,7 +25,7 @@ export default function LineChart({
   rows,
   series,
   yMin = 0,
-  yMax = 100,
+  yMax: yMaxProp,
   hlines = [],
   flagKey = "flag",
   xKey = "week",
@@ -36,6 +36,10 @@ export default function LineChart({
   const [hover, setHover] = useState(null);
   const n = rows.length;
   if (!n) return <p className="text-sm text-slate">No data yet.</p>;
+
+  // scale the axis to the data (steps of 20 so every tick is a whole number), unless a page sets its own range
+  const peak = Math.max(0, ...series.flatMap((sr) => rows.map((r) => r[sr.key]).filter((v) => typeof v === "number")));
+  const yMax = yMaxProp ?? Math.min(100, Math.ceil((peak + 5) / 20) * 20);
 
   const iw = W - M.l - M.r;
   const ih = H - M.t - M.b;
@@ -89,7 +93,7 @@ export default function LineChart({
 
           {rows.map((r, i) =>
             r[flagKey] ? (
-              <rect key={`f${i}`} x={x(i) - band / 2} y={M.t} width={band} height={ih} fill="var(--color-brass)" opacity="0.18" />
+              <rect key={`f${i}`} x={Math.max(M.l, x(i) - band / 2)} y={M.t} width={Math.min(W - M.r, x(i) + band / 2) - Math.max(M.l, x(i) - band / 2)} height={ih} fill="var(--color-brass)" opacity="0.18" />
             ) : null
           )}
 
