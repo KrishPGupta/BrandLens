@@ -4,7 +4,7 @@ import json
 from typing import Optional
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -26,11 +26,16 @@ app = FastAPI(
 )
 app.add_middleware(CORSMiddleware,
                    allow_origins=CFG.get("api", {}).get("cors_origins", ["*"]),
-                   allow_methods=["*"], allow_headers=["*"])
+                   allow_methods=["*"], allow_headers=["*"], allow_credentials=True)
 
 _figdir = resolve(CFG, "reports") / "figures"
 _figdir.mkdir(parents=True, exist_ok=True)
 app.mount("/static/figures", StaticFiles(directory=_figdir), name="figures")
+
+from api.auth import authorize, router as auth_router  # noqa: E402
+
+# every /api route below needs a signed-in user; brand routes also check access to that brand
+secured = APIRouter(dependencies=[Depends(authorize)])
 
 
 # ---------- helpers ----------
@@ -78,19 +83,19 @@ def health():
                        "distilbert": (models / "distilbert").exists()}}
 
 
-@app.get("/api/config", tags=["meta"])
+@secured.get("/api/config", tags=["meta"])
 def config():
     return {"brands": BRANDS, "labels": LABELS, "drift": CFG["drift"],
             "bot_prob_cutoff": CFG["bot"]["prob_cutoff"], "data_source": CFG["data"]["source"]}
 
 
-@app.get("/api/brands", tags=["meta"])
+@secured.get("/api/brands", tags=["meta"])
 def brands():
     return {"brands": BRANDS}
 
 
 # ---------- results ----------
-@app.get("/api/summary", tags=["results"])
+@secured.get("/api/summary", tags=["results"])
 def summary():
     p = q("SELECT COUNT(*) AS posts, SUM(is_bot_pred) AS bot_posts FROM predictions").iloc[0]
     per_brand = q("SELECT brand, COUNT(*) AS weeks_flagged, MIN(week) AS first_flag, "
@@ -103,7 +108,7 @@ def summary():
             "brands_with_flags": rec(per_brand)}
 
 
-@app.get("/api/brands/{brand}/overview", tags=["results"])
+@secured.get("/api/brands/{brand}/overview", tags=["results"])
 def overview(brand: str, include_bots: bool = False):
     b = check_brand(brand)
     extra = "" if include_bots else " AND is_bot_pred = 0"
@@ -112,7 +117,7 @@ def overview(brand: str, include_bots: bool = False):
     return {"brand": b, "include_bots": include_bots, **distribution(d), "weeks_flagged": flagged}
 
 
-@app.get("/api/brands/{brand}/trend", tags=["results"])
+@secured.get("/api/brands/{brand}/trend", tags=["results"])
 def trend(brand: str):
     b = check_brand(brand)
     df = q("SELECT week, negative, neutral, positive, n, z_negative, z_positive, flag, driver, status "
@@ -122,7 +127,7 @@ def trend(brand: str):
             "weeks": rec(df)}
 
 
-@app.get("/api/alerts", tags=["results"])
+@secured.get("/api/alerts", tags=["results"])
 def alerts(brand: Optional[str] = Query(None, description="Filter to one brand")):
     sql = ("SELECT brand, week, driver, negative, positive, z_negative, z_positive, status FROM alerts")
     params = ()
@@ -136,7 +141,7 @@ def alerts(brand: Optional[str] = Query(None, description="Filter to one brand")
     return out
 
 
-@app.get("/api/brands/{brand}/bot-filtering", tags=["results"])
+@secured.get("/api/brands/{brand}/bot-filtering", tags=["results"])
 def bot_filtering(brand: str):
     b = check_brand(brand)
     allp = q("SELECT pred_label, COUNT(*) AS n FROM predictions WHERE brand = ? GROUP BY pred_label", (b,))
@@ -156,7 +161,7 @@ def bot_filtering(brand: str):
             "overall_stats": stats}
 
 
-@app.get("/api/brands/{brand}/explanations", tags=["explainability"])
+@secured.get("/api/brands/{brand}/explanations", tags=["explainability"])
 def explained_posts(brand: str, label: Optional[str] = None):
     b = check_brand(brand)
     sql, params = ("SELECT DISTINCT post_id, pred_label, confidence, text FROM explanations WHERE brand = ?", (b,))
@@ -165,7 +170,7 @@ def explained_posts(brand: str, label: Optional[str] = None):
     return {"brand": b, "posts": rec(q(sql + " ORDER BY confidence DESC", params))}
 
 
-@app.get("/api/explanations/{post_id}", tags=["explainability"])
+@secured.get("/api/explanations/{post_id}", tags=["explainability"])
 def explanation(post_id: int):
     df = q("SELECT brand, text, pred_label, confidence, token, shap_value FROM explanations "
            "WHERE post_id = ? ORDER BY ABS(shap_value) DESC", (post_id,))
@@ -177,7 +182,7 @@ def explanation(post_id: int):
             "tokens": rec(df[["token", "shap_value"]])}
 
 
-@app.get("/api/models/metrics", tags=["models"])
+@secured.get("/api/models/metrics", tags=["models"])
 def model_metrics():
     df = q("SELECT * FROM model_metrics")
     rows = rec(df)
@@ -188,7 +193,7 @@ def model_metrics():
 
 
 # ---------- live inference ----------
-@app.post("/api/predict", response_model=PredictResponse, tags=["inference"])
+@secured.post("/api/predict", response_model=PredictResponse, tags=["inference"])
 def predict_sentiment(req: PredictRequest):
     try:
         out = predict(req.texts, req.model, CFG)
@@ -210,4 +215,10 @@ def root():
 
 from api.insights import router as insights_router
 
-app.include_router(insights_router)
+app.include_router(insights_router, dependencies=[Depends(authorize)])
+
+from api.compare import router as compare_router  # noqa: E402
+
+app.include_router(compare_router)
+app.include_router(secured)
+app.include_router(auth_router)

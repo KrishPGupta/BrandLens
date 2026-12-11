@@ -7,7 +7,7 @@ export function useApi(path, fallback, pick = (d) => d) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${API_URL}${path}`, { signal: controller.signal })
+    fetch(`${API_URL}${path}`, { signal: controller.signal, credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
@@ -24,7 +24,7 @@ export function useApi(path, fallback, pick = (d) => d) {
   return state;
 }
 
-/** GET a JSON endpoint with loading and error states. Pass null to skip. */
+/** GET a JSON endpoint with loading and error states. Pass null to skip. A 401 signs the user out of the app. */
 export function useFetch(path) {
   const [state, setState] = useState({ data: null, error: null, loading: Boolean(path) });
   const [tick, setTick] = useState(0);
@@ -36,8 +36,9 @@ export function useFetch(path) {
     }
     const controller = new AbortController();
     setState({ data: null, error: null, loading: true });
-    fetch(`${API_URL}${path}`, { signal: controller.signal })
+    fetch(`${API_URL}${path}`, { signal: controller.signal, credentials: "include" })
       .then(async (res) => {
+        if (res.status === 401) window.dispatchEvent(new Event("brandlens:signed-out"));
         if (!res.ok) {
           let message = `The API answered with an error (${res.status}).`;
           try {

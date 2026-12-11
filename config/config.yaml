@@ -38,3 +38,11 @@ insights:
   ollama_url: http://localhost:11434
   anthropic_model: claude-sonnet-5-5
   max_tokens: 900
+
+auth:
+  session_hours: 12
+  cookie_secure: false        # set to true when the site is served over HTTPS
+  max_failed_logins: 5
+
+compare:
+  anonymize_others: false     # true shows other brands as "Brand A", "Brand B"
