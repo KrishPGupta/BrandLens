@@ -61,3 +61,11 @@ Exact duplicates are removed before splitting. The bot classifier is split by ac
 ## Running it
 
 See README.md. Order of start-up for a demo: local model (optional), API, dashboard.
+
+## Access control
+
+- Accounts and sessions live in their own SQLite file (`data/auth.db`), so rebuilding the analytics database never touches logins.
+- Every `/api` route sits behind one guard (`authorize` in `api/auth.py`). Only `/api/health`, sign-in and sign-out are public. A test walks every route in the OpenAPI schema and fails if one answers without a login, so a new route cannot be left open by accident.
+- A brand admin reaches a brand's routes only if that brand is on their account. The check runs on the server, not only in the interface. An explained post is matched to its brand before it is returned.
+- `/api/compare` returns headline numbers for the other brands and never their alerts, explained posts, summaries or bot details. `compare.anonymize_others` shows them as Brand A, Brand B.
+- Sessions use a random token in an `httpOnly`, `SameSite=Lax` cookie; only its SHA-256 hash is stored. Passwords use scrypt with a per-user salt. Five failed sign-ins lock an email for 15 minutes.

@@ -118,3 +118,21 @@ The statistics produce a verified draft. A small language model may only rewrite
 ## Credits
 
 Photos by Ilgmyzin and Jay Openiano on Unsplash.
+
+## Sign-in and accounts
+
+Every API route needs a signed-in account. A brand admin sees only their own brand, plus a headline-numbers comparison with the other brands; a platform admin sees everything.
+
+Accounts are created from the terminal (there is no self-signup) and live in `data/auth.db`, which is git-ignored, so each person who clones the project creates their own:
+
+    python -m src.auth.manage create --email owner@example.com --name "Platform Owner" --role platform_admin
+    python -m src.auth.manage create --email nova@example.com --name "Nova Admin" --brand Nova
+    python -m src.auth.manage list
+
+Passwords are hashed with scrypt, sessions use an `httpOnly` cookie, repeated failed sign-ins are throttled, and the access rules are covered by `tests/test_auth.py`. Session length and whether other brands appear by name in the comparison are set in the `auth:` and `compare:` blocks of `config/config.yaml`.
+
+Known limits: there is no password reset, email verification or two-factor sign-in. Serve the site over HTTPS and set `auth.cookie_secure: true` before any real deployment.
+
+## Credits
+
+Photographs on the website are from Unsplash (hero image by jay-openiano, feature tiles by ilgmyzin).

@@ -53,3 +53,17 @@ Open http://localhost:5173. After the demo: `brew services stop ollama`.
 - **Does the check catch everything?** No. It checks numbers, not every qualifier. One accepted rewrite said bots made up 29.6% of posts without saying "since the alert began". That is why the data panel exists.
 - **Why a small local model?** No key, no quota, no internet, and nothing leaves the laptop. The trade-off is plainer wording, covered by the checks and the rule-based fallback.
 - **What if the local model is not running?** The panel falls back to the rule-based summary and says so.
+
+## Login and comparison (about 2 minutes)
+
+1. Open the dashboard while signed out: it redirects to the sign-in page.
+2. Sign in as a brand admin: the sidebar shows only their brand.
+3. Open "Compare brands": rank cards, the headline table, the weekly negative share for every brand, and the sentiment split.
+4. Show the rule in a terminal: with the admin's session, another brand's route answers 403; with no login, any route answers 401.
+5. Sign out and press Back: the dashboard stays closed.
+
+Likely questions:
+- How are passwords stored? Hashed with scrypt and a per-user salt; the database never holds the password.
+- What stops one brand seeing another? A server-side check on every route, covered by tests that include a walk over every route.
+- What do other brands see of me? Headline numbers only.
+- What is missing? Password reset, two-factor sign-in, and HTTPS in the demo setup.
