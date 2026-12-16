@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { BrandProvider, useBrand } from "../../context/BrandContext";
+import { DatasetProvider, useDataset } from "../../context/DatasetContext";
 import { SITE } from "../../config/site";
 import { useFetch } from "../../lib/api";
 import Logo from "../layout/Logo";
@@ -18,6 +19,7 @@ const NAV = [
 function Sidebar() {
   const { user, logout } = useAuth();
   const { brands, brand, setBrand } = useBrand();
+  const { botFilter, label } = useDataset();
   const navigate = useNavigate();
   const health = useFetch("/api/health");
   const live = Boolean(health.data);
@@ -70,7 +72,7 @@ function Sidebar() {
               }`
             }
           >
-            {item.label}
+            {item.to === "/dashboard/bots" && !botFilter ? "Bot filtering (off)" : item.label}
           </NavLink>
         ))}
       </nav>
@@ -88,7 +90,7 @@ function Sidebar() {
           <span className={`h-2 w-2 rounded-full ${live ? "bg-emerald-400" : "bg-brass-dim"}`} aria-hidden="true" />
           {live ? "API connected" : health.loading ? "Checking API…" : "API not reachable"}
         </p>
-        <p>Demo data, generated for this project.</p>
+        <p>{label}</p>
         <Link to="/" className="inline-block text-paper/80 underline underline-offset-4 decoration-paper/30 hover:text-paper">
           Back to the website
         </Link>
@@ -101,12 +103,14 @@ export default function DashboardLayout() {
   return (
     <RequireAuth>
       <BrandProvider>
+        <DatasetProvider>
         <div className="min-h-screen md:grid md:grid-cols-[240px_1fr]">
           <Sidebar />
           <main className="mx-auto w-full max-w-5xl px-6 py-10 md:px-10">
             <Outlet />
           </main>
         </div>
+        </DatasetProvider>
       </BrandProvider>
     </RequireAuth>
   );

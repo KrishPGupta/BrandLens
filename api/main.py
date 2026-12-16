@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from api.schemas import PredictRequest, PredictResponse
-from src.config import load_config, resolve
+from src.config import load_config, not_built_hint, resolve
 from src.drift.zscore_drift import first_sustained_alert
 from src.sentiment.predict import predict
 from src.storage import db
@@ -41,7 +41,7 @@ secured = APIRouter(dependencies=[Depends(authorize)])
 # ---------- helpers ----------
 def q(sql, params=()):
     if not resolve(CFG, "db").exists():
-        raise HTTPException(503, "Database not built. Run: python -m src.pipeline")
+        raise HTTPException(503, not_built_hint(CFG))
     return db.query(sql, params, CFG)
 
 
@@ -83,10 +83,25 @@ def health():
                        "distilbert": (models / "distilbert").exists()}}
 
 
+def data_label():
+    """How the dashboard describes its data. Data built from the test generator is always labelled as mock."""
+    from pathlib import Path
+    from src.config import ROOT
+    csv = CFG["data"].get("csv_path")
+    if csv:
+        path = Path(csv)
+        path = path if path.is_absolute() else ROOT / path
+        if (path.parent / ".mock").exists():
+            return "MOCK data for testing, not real reviews"
+    return CFG["data"].get("label")
+
+
 @secured.get("/api/config", tags=["meta"])
 def config():
     return {"brands": BRANDS, "labels": LABELS, "drift": CFG["drift"],
-            "bot_prob_cutoff": CFG["bot"]["prob_cutoff"], "data_source": CFG["data"]["source"]}
+            "bot_prob_cutoff": CFG["bot"]["prob_cutoff"], "data_source": CFG["data"]["source"],
+            "bot_filter_enabled": bool(CFG["bot"].get("enabled", True)),
+            "data_label": data_label()}
 
 
 @secured.get("/api/brands", tags=["meta"])

@@ -39,7 +39,7 @@ def _evaluate(model, loader, dev):
     return np.array(ys), np.array(preds)
 
 
-def fine_tune(data_dir, out_dir, epochs=2, bs=32, lr=3e-5, seed=42):
+def fine_tune(data_dir, out_dir, epochs=2, bs=32, lr=3e-5, seed=42, max_len=64, max_train=None):
     torch.manual_seed(seed)
     dev = _device()
     print("device:", dev)
@@ -48,9 +48,12 @@ def fine_tune(data_dir, out_dir, epochs=2, bs=32, lr=3e-5, seed=42):
         NAME, num_labels=3, id2label=dict(enumerate(LABELS)), label2id=L2I).to(dev)
 
     tr, va, te = (pd.read_csv(os.path.join(data_dir, f"{n}.csv")) for n in ["train", "val", "test"])
-    dl_tr = DataLoader(_tensors(tr, tok), batch_size=bs, shuffle=True)
-    dl_va = DataLoader(_tensors(va, tok), batch_size=128)
-    dl_te = DataLoader(_tensors(te, tok), batch_size=128)
+    if max_train and len(tr) > max_train:
+        tr = tr.sample(max_train, random_state=seed)            # keeps a free Colab session short
+    print(f"train={len(tr)} val={len(va)} test={len(te)} max_len={max_len}")
+    dl_tr = DataLoader(_tensors(tr, tok, max_len), batch_size=bs, shuffle=True)
+    dl_va = DataLoader(_tensors(va, tok, max_len), batch_size=128)
+    dl_te = DataLoader(_tensors(te, tok, max_len), batch_size=128)
 
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
     total = epochs * len(dl_tr)
@@ -87,5 +90,7 @@ if __name__ == "__main__":
     ap.add_argument("--data", default="data/processed")
     ap.add_argument("--out", default="models/distilbert")
     ap.add_argument("--epochs", type=int, default=2)
+    ap.add_argument("--max-len", type=int, default=64, help="tokens per post; use 128 for reviews")
+    ap.add_argument("--max-train", type=int, default=None, help="cap on training posts")
     a = ap.parse_args()
-    fine_tune(a.data, a.out, epochs=a.epochs)
+    fine_tune(a.data, a.out, epochs=a.epochs, max_len=a.max_len, max_train=a.max_train)

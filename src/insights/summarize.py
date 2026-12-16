@@ -87,7 +87,9 @@ def template_summary(f, focus="overview"):
     win = bo["window"]
     bot_pt = f"{bo['removed_pct']}% of this brand's posts came from suspected bot accounts and were set aside."
     effect = ""
-    if win["negative_before_filtering"] is not None and win["bot_share_pct"] and win["bot_share_pct"] > 1:
+    if not bo.get("enabled", True):
+        bot_pt = "Bot filtering is switched off for this dataset, so no posts were set aside."
+    elif win["negative_before_filtering"] is not None and win["bot_share_pct"] and win["bot_share_pct"] > 1:
         gap = win["negative_after_filtering"] - win["negative_before_filtering"]
         move = f"from {win['negative_before_filtering']}% to {win['negative_after_filtering']}%"
         if gap > 1:
@@ -141,6 +143,14 @@ def template_summary(f, focus="overview"):
                              f"Each week is compared with the previous {f['method']['baseline_weeks']} normal weeks; "
                              f"a move beyond {thr} standard deviations is flagged.",
                              split_pt]
+    elif focus == "bots" and not bo.get("enabled", True):
+        out["headline"] = f"{b}: bot filtering is switched off for this dataset"
+        out["summary"] = ("The filter needs account signals and labelled bots to learn from, and this dataset has neither, "
+                          "so every post is kept.")
+        out["key_points"] = ["Every post counts towards the sentiment shares; none are set aside."]
+        out["watch_outs"] = ["Posts from automated accounts, if there are any, are not removed here."]
+        out["next_steps"] = ["See the demo dataset for the bot-filtering experiment, where the bots are known."]
+        out["locked"] = []
     elif focus == "bots":
         out["headline"] = f"{b}: {bo['removed_pct']}% of posts were set aside as bot activity"
         first_sentence, _, rest = bot_pt.partition(". ")

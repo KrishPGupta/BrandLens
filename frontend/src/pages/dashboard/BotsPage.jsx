@@ -1,4 +1,5 @@
 import { useBrand } from "../../context/BrandContext";
+import { useDataset } from "../../context/DatasetContext";
 import { useFetch } from "../../lib/api";
 import { num, pct } from "../../lib/format";
 import AiSummary from "../../components/dashboard/AiSummary";
@@ -36,11 +37,34 @@ function Compare({ before, after }) {
   );
 }
 
+function BotsOff({ brand }) {
+  return (
+    <>
+      <PageHeader
+        eyebrow="Bot filtering"
+        title={`${brand}: bot filtering is off`}
+        description="This dataset has no bot labels, so the filter has nothing to learn from."
+      />
+      <Panel label="Why it is off">
+        <p className="max-w-2xl leading-relaxed text-ink-700">
+          The bot filter learns from accounts that are known to be bots and from account signals such as followers, posting rate and
+          repeated text. This dataset has neither, so every post is kept and counts towards the sentiment shares.
+        </p>
+        <p className="mt-3 max-w-2xl leading-relaxed text-ink-700">
+          The bot-filtering experiment runs on the demo dataset, where the bots are known and the filter can be measured.
+        </p>
+      </Panel>
+    </>
+  );
+}
+
 export default function BotsPage() {
   const { brand } = useBrand();
+  const { botFilter, ready } = useDataset();
   const bots = useFetch(brand ? `/api/brands/${brand}/bot-filtering` : null);
 
-  if (!brand) return <Loading />;
+  if (!brand || !ready) return <Loading />;
+  if (!botFilter) return <BotsOff brand={brand} />;
   const d = bots.data;
   const s = d?.overall_stats;
 

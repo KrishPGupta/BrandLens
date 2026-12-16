@@ -1,0 +1,54 @@
+# BrandLens on real Yelp reviews. Use it with:   export BRANDLENS_CONFIG=config/yelp.yaml
+# (set it in every terminal that runs the pipeline, the API or the account tool; unset it to go back to the demo data)
+paths:
+  raw: data/yelp/raw
+  interim: data/yelp/interim
+  processed: data/yelp/processed
+  external: data/yelp/external
+  models: models/yelp
+  db: data/yelp/sentiment.db
+  reports: reports/yelp
+
+data:
+  source: csv
+  csv_path: data/yelp/raw/yelp_posts.csv     # written by: python -m src.data.yelp_adapter
+  random_seed: 42
+  val_size: 0.1
+  test_size: 0.2
+  label: Real reviews from the Yelp Open Dataset      # shown in the dashboard sidebar
+
+# the labels the adapter writes (--brands "Yelp name:Label"); edit to match what you chose
+brands: [Chipotle, Starbucks, "McDonald's"]
+
+bot:
+  enabled: false             # Yelp has no bot labels and no tweet-style account signals, so the filter is off
+  prob_cutoff: 0.7
+
+sentiment:
+  labels: [negative, neutral, positive]
+  tfidf_max_features: 20000
+  distilbert_name: distilbert-base-uncased
+
+drift:
+  window: 26                 # years of weekly data allow a longer baseline than the 26-week demo series
+  z_threshold: 3.0
+  min_baseline_weeks: 8
+  blip_return: true          # a lone flagged week goes back into the baseline (fewer false alarms)
+
+api:
+  cors_origins: ["http://localhost:3000", "http://localhost:5173", "http://localhost:8080"]
+
+insights:
+  provider: auto              # auto | ollama | anthropic | none
+  ollama_model: llama3.2:3b
+  ollama_url: http://localhost:11434
+  anthropic_model: claude-sonnet-5-5
+  max_tokens: 900
+
+auth:
+  session_hours: 12
+  cookie_secure: false
+  max_failed_logins: 5
+
+compare:
+  anonymize_others: false

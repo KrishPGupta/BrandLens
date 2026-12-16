@@ -1,4 +1,5 @@
 import { useBrand } from "../../context/BrandContext";
+import { useDataset } from "../../context/DatasetContext";
 import { useFetch } from "../../lib/api";
 import { fmtWeek, num, pct } from "../../lib/format";
 import LineChart from "../../components/dashboard/LineChart";
@@ -22,9 +23,10 @@ const SPLIT = [
 
 export default function ComparePage() {
   const { brand } = useBrand();
+  const { botFilter, ready } = useDataset();
   const { data, error, loading } = useFetch(brand ? `/api/compare?brand=${brand}` : null);
 
-  if (!brand) return <Loading />;
+  if (!brand || !ready) return <Loading />;
 
   const brands = data?.brands ?? [];
   const weeks = [...new Set(brands.flatMap((b) => b.weekly.map((w) => w.week)))].sort();
@@ -58,8 +60,8 @@ export default function ComparePage() {
 
       {data && (
         <div className="space-y-6">
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {RANKS.map(([key, label, hint]) => (
+          <div className={`grid gap-5 sm:grid-cols-2 ${botFilter ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+            {RANKS.filter(([key]) => botFilter || key !== "bot_share").map(([key, label, hint]) => (
               <Stat key={key} value={`${nth(data.ranks[key].rank)} of ${data.ranks[key].of}`} label={label} hint={hint} />
             ))}
           </div>
@@ -70,7 +72,7 @@ export default function ComparePage() {
                 <caption className="sr-only">Headline numbers for each brand</caption>
                 <thead className="text-xs uppercase tracking-wider text-slate">
                   <tr>
-                    {["Brand", "Posts", "Positive", "Neutral", "Negative", "Bot share", "Weeks flagged", "Latest week"].map((h) => (
+                    {["Brand", "Posts", "Positive", "Neutral", "Negative", "Bot share", "Weeks flagged", "Latest week"].filter((h) => botFilter || h !== "Bot share").map((h) => (
                       <th key={h} scope="col" className="py-2 pr-4 font-semibold">
                         {h}
                       </th>
@@ -88,7 +90,7 @@ export default function ComparePage() {
                       <td className="py-3 pr-4 text-slate">{pct(b.sentiment.positive)}</td>
                       <td className="py-3 pr-4 text-slate">{pct(b.sentiment.neutral)}</td>
                       <td className="py-3 pr-4 text-slate">{pct(b.sentiment.negative)}</td>
-                      <td className="py-3 pr-4 text-slate">{pct(b.bot_pct)}</td>
+                      {botFilter && <td className="py-3 pr-4 text-slate">{pct(b.bot_pct)}</td>}
                       <td className="py-3 pr-4 text-slate">{b.weeks_flagged}</td>
                       <td className="py-3 pr-4">
                         <span className={b.latest.status === "normal" ? "tag" : "tag tag-review"}>{b.latest.status === "normal" ? "Normal" : "Needs review"}</span>{" "}
@@ -99,7 +101,7 @@ export default function ComparePage() {
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-xs text-slate">Percentages exclude posts from suspected bots. {data.anonymized ? "Other brands are shown anonymously." : ""}</p>
+            <p className="mt-3 text-xs text-slate">{botFilter ? "Percentages exclude posts from suspected bots. " : ""}{data.anonymized ? "Other brands are shown anonymously." : ""}</p>
           </Panel>
 
           <Panel label="Weekly share of negative posts">

@@ -1,4 +1,5 @@
 import { useBrand } from "../../context/BrandContext";
+import { useDataset } from "../../context/DatasetContext";
 import { useFetch } from "../../lib/api";
 import { fmtWeek, pct, signed } from "../../lib/format";
 import AiSummary from "../../components/dashboard/AiSummary";
@@ -14,6 +15,7 @@ const SENTIMENT = [
 
 export default function TrendsPage() {
   const { brand } = useBrand();
+  const { botFilter } = useDataset();
   const trend = useFetch(brand ? `/api/brands/${brand}/trend` : null);
   const alerts = useFetch(brand ? `/api/alerts?brand=${brand}` : null);
 
@@ -40,7 +42,7 @@ export default function TrendsPage() {
         <div className="space-y-6">
           <Panel label="Share of posts by sentiment">
             <LineChart rows={weeks} series={SENTIMENT} label={`Weekly sentiment shares for ${brand}`} />
-            <p className="mt-3 text-xs text-slate">Bot-flagged posts are excluded. Shaded weeks were flagged for review.</p>
+            <p className="mt-3 text-xs text-slate">{botFilter ? "Bot-flagged posts are excluded. " : ""}Shaded weeks were flagged for review.</p>
           </Panel>
 
           <Panel label="How far each week is from normal">

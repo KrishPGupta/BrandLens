@@ -29,12 +29,16 @@ def run_all(cfg=None, skip_train=False):
     preprocess.run(cfg)
     print(f"({time.time() - t:.1f}s)")
 
-    if not skip_train:
-        t = _step("2/5 bot detection: train Random Forest")
-        train_rf.train(cfg)
-        print(f"({time.time() - t:.1f}s)")
-    t = _step("2/5 bot detection: filter")
-    _, stats = bot_filter.run(cfg)
+    if cfg.get("bot", {}).get("enabled", True):
+        if not skip_train:
+            t = _step("2/5 bot detection: train Random Forest")
+            train_rf.train(cfg)
+            print(f"({time.time() - t:.1f}s)")
+        t = _step("2/5 bot detection: filter")
+        _, stats = bot_filter.run(cfg)
+    else:
+        t = _step("2/5 bot detection: switched off for this dataset")
+        _, stats = bot_filter.run_disabled(cfg)
     print(f"({time.time() - t:.1f}s)")
 
     if not skip_train:

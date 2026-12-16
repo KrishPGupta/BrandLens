@@ -4,7 +4,7 @@ from typing import Literal
 from dotenv import load_dotenv
 from fastapi import APIRouter, HTTPException
 
-from src.config import ROOT, load_config, resolve
+from src.config import ROOT, load_config, not_built_hint, resolve
 from src.insights.facts import build_facts
 from src.insights.summarize import get_summary
 
@@ -21,7 +21,7 @@ def brand_summary(brand: str,
     if match is None:
         raise HTTPException(404, f"Unknown brand '{brand}'. Known brands: {CFG['brands']}")
     if not resolve(CFG, "db").exists():
-        raise HTTPException(503, "Database not built. Run: python -m src.pipeline")
+        raise HTTPException(503, not_built_hint(CFG))
     try:
         facts = build_facts(match, CFG)
     except LookupError as e:

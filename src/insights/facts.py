@@ -89,6 +89,7 @@ def build_facts(brand, cfg=None):
         pass
     total, bots = int(tot["total"]), int(tot["bots"] or 0)
     bots_facts = {
+        "enabled": bool(cfg.get("bot", {}).get("enabled", True)),
         "posts": total,
         "removed_pct": _r(100 * bots / total) if total else 0.0,
         "accounts_flagged": int(float(stats["flagged_accounts"])) if "flagged_accounts" in stats else None,

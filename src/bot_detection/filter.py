@@ -42,5 +42,26 @@ def run(cfg=None):
     return out, stats
 
 
+def run_disabled(cfg=None):
+    """For datasets with no bot labels: keep every post, and record that nothing was set aside."""
+    cfg = cfg or load_config()
+    df = pd.read_csv(resolve(cfg, "interim") / "clean.csv", parse_dates=["timestamp"])
+    df["bot_prob"] = 0.0
+    df["is_bot_pred"] = False
+    stats = {
+        "cutoff": 0.0,
+        "total_posts": len(df),
+        "removed_posts": 0,
+        "removed_pct": 0.0,
+        "total_accounts": int(df["user_id"].nunique()) if "user_id" in df.columns else 0,
+        "flagged_accounts": 0,
+    }
+    df.to_csv(resolve(cfg, "processed") / "filtered_posts.csv", index=False)
+    with open(resolve(cfg, "reports") / "bot_stats.json", "w") as f:
+        json.dump(stats, f, indent=2)
+    print("Bot filtering is switched off for this dataset: every post is kept.")
+    return df, stats
+
+
 if __name__ == "__main__":
     run()

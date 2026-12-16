@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useBrand } from "../../context/BrandContext";
+import { useDataset } from "../../context/DatasetContext";
 import { useFetch } from "../../lib/api";
-import { fmtWeek, num, pct } from "../../lib/format";
+import { fmtMonth, fmtWeek, num, pct } from "../../lib/format";
 import AiSummary from "../../components/dashboard/AiSummary";
 import LineChart from "../../components/dashboard/LineChart";
 import Panel from "../../components/dashboard/Panel";
@@ -16,6 +17,7 @@ const SEGMENTS = [
 
 export default function OverviewPage() {
   const { brand, offline } = useBrand();
+  const { botFilter, ready: datasetReady } = useDataset();
   const [withBots, setWithBots] = useState(false);
   const overview = useFetch(brand ? `/api/brands/${brand}/overview?include_bots=${withBots}` : null);
   const trend = useFetch(brand ? `/api/brands/${brand}/trend` : null);
@@ -23,7 +25,7 @@ export default function OverviewPage() {
   const alerts = useFetch(brand ? `/api/alerts?brand=${brand}` : null);
 
   if (offline) return <ErrorNote message="Cannot reach the API. Start it with: python -m uvicorn api.main:app --port 8000" />;
-  if (!brand) return <Loading />;
+  if (!brand || !datasetReady) return <Loading />;
 
   const err = overview.error || trend.error || bots.error || alerts.error;
   const ready = overview.data && trend.data && bots.data && alerts.data;
@@ -35,7 +37,7 @@ export default function OverviewPage() {
       <PageHeader
         eyebrow="Overview"
         title={`${brand} at a glance`}
-        description="What people are saying, how much of it comes from bots, and whether sentiment has moved away from normal."
+        description={botFilter ? "What people are saying, how much of it comes from bots, and whether sentiment has moved away from normal." : "What people are saying, and whether sentiment has moved away from normal."}
       />
 
       <AiSummary brand={brand} focus="overview" />
@@ -46,8 +48,12 @@ export default function OverviewPage() {
       {ready && (
         <>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat value={num(overview.data.total)} label={withBots ? "Posts, bots included" : "Posts analysed"} hint="Bots excluded unless you switch them on" />
-            <Stat value={pct(bots.data.removed_pct)} label="Set aside as bot activity" />
+            <Stat value={num(overview.data.total)} label={withBots ? "Posts, bots included" : "Posts analysed"} hint={botFilter ? "Bots excluded unless you switch them on" : undefined} />
+            {botFilter ? (
+              <Stat value={pct(bots.data.removed_pct)} label="Set aside as bot activity" />
+            ) : (
+              <Stat value={<span className="text-xl">{fmtMonth(trend.data.weeks[0]?.week)} to {fmtMonth(latest?.week)}</span>} label="Period covered" />
+            )}
             <Stat value={overview.data.weeks_flagged} label="Weeks flagged for review" hint={`of ${trend.data.weeks.length} weeks`} />
             <Stat value={<span className="text-2xl">{latest?.flag ? "Needs review" : "Normal"}</span>} label={`Latest week (${fmtWeek(latest?.week, true)})`} />
           </div>
@@ -62,7 +68,7 @@ export default function OverviewPage() {
               label={`Weekly negative and positive share for ${brand}`}
             />
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate">
-              <span>Bot-flagged posts are excluded. Shaded weeks were flagged for review.</span>
+              <span>{botFilter ? "Bot-flagged posts are excluded. " : ""}Shaded weeks were flagged for review.</span>
               <Link to="/dashboard/trends" className="font-medium text-brass-deep underline underline-offset-4">
                 Open the full trend
               </Link>
@@ -89,10 +95,12 @@ export default function OverviewPage() {
                   </li>
                 ))}
               </ul>
-              <label className="mt-4 flex items-center gap-2 text-sm text-slate">
-                <input type="checkbox" checked={withBots} onChange={(e) => setWithBots(e.target.checked)} />
-                Include posts from suspected bots
-              </label>
+              {botFilter && (
+                <label className="mt-4 flex items-center gap-2 text-sm text-slate">
+                  <input type="checkbox" checked={withBots} onChange={(e) => setWithBots(e.target.checked)} />
+                  Include posts from suspected bots
+                </label>
+              )}
             </Panel>
 
             <Panel label="Recent alerts">

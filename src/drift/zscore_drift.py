@@ -4,12 +4,16 @@ from src.config import load_config, resolve
 from src.drift.aggregate import score_posts, weekly_distribution
 
 
-def detect_drift_series(series, window=12, threshold=3.0, min_baseline_weeks=8, std_floor=1.0):
-    """Z-score each week against a rolling baseline of the previous `window` NON-FLAGGED weeks."""
+def detect_drift_series(series, window=12, threshold=3.0, min_baseline_weeks=8, std_floor=1.0, blip_return=False):
+    """Z-score each week against a rolling baseline of the previous `window` NON-FLAGGED weeks.
+    With blip_return, a flagged week that is followed by a normal week goes back into the baseline: it was one noisy
+    week, and leaving it out would shrink the baseline spread and cause more false flags. Two or more flagged weeks
+    in a row stay out, which keeps a real shift from becoming the new normal."""
     vals = series.to_numpy(float)
     z = np.full(len(vals), np.nan)
     flag = np.zeros(len(vals), dtype=bool)
     clean = []                                   # indices of weeks not flagged
+    pending, run = None, 0                       # a lone flagged week waiting to see what comes next
     for t, x in enumerate(vals):
         if np.isnan(x):
             continue
@@ -18,18 +22,27 @@ def detect_drift_series(series, window=12, threshold=3.0, min_baseline_weeks=8, 
             sd = max(base.std(ddof=1), std_floor)
             z[t] = (x - base.mean()) / sd
             flag[t] = abs(z[t]) >= threshold
-        if not flag[t]:
+        if not blip_return:
+            if not flag[t]:
+                clean.append(t)
+        elif flag[t]:
+            run += 1
+            pending = t if run == 1 else None
+        else:
+            if pending is not None:
+                clean.append(pending)
+            pending, run = None, 0
             clean.append(t)
     return pd.DataFrame({"z": z, "flag": flag}, index=series.index)
 
 
 def detect_drift(weekly, window=12, threshold=3.0, min_baseline_weeks=8,
-                 monitor=("negative", "positive")):
+                 monitor=("negative", "positive"), blip_return=False):
     """weekly: output of weekly_distribution. Adds z_<label>, flag, driver, status columns."""
     out = weekly.copy()
     flags = pd.DataFrame(index=weekly.index)
     for lab in monitor:
-        r = detect_drift_series(weekly[lab], window, threshold, min_baseline_weeks)
+        r = detect_drift_series(weekly[lab], window, threshold, min_baseline_weeks, blip_return=blip_return)
         out[f"z_{lab}"] = r["z"]
         flags[lab] = r["flag"]
     out["flag"] = flags.any(axis=1)
@@ -55,7 +68,8 @@ def first_sustained_alert(flag, min_run=2):
 def run(cfg=None):
     cfg = cfg or load_config()
     d = cfg["drift"]
-    params = dict(window=d["window"], threshold=d["z_threshold"], min_baseline_weeks=d["min_baseline_weeks"])
+    params = dict(window=d["window"], threshold=d["z_threshold"], min_baseline_weeks=d["min_baseline_weeks"],
+                  blip_return=bool(d.get("blip_return", False)))
 
     scored = score_posts(cfg)
     kept = scored[~scored["is_bot_pred"]]
@@ -71,17 +85,20 @@ def run(cfg=None):
     allres.to_csv(resolve(cfg, "processed") / "weekly_drift.csv", index=False)
     allres[allres["flag"]].to_csv(resolve(cfg, "reports") / "drift_alerts.csv", index=False)
 
-    nova = allres[allres["brand"] == "Nova"].set_index("week")
-    print("\nNova weekly (after bot filtering):")
-    print(nova[["negative", "positive", "z_negative", "z_positive", "status", "driver"]].round(1).to_string())
+    # show one brand in detail: the first with a sustained alert, else the first brand
+    series = {b: allres[allres["brand"] == b].set_index("week") for b in cfg["brands"]}
+    focus = next((b for b, s in series.items() if first_sustained_alert(s["flag"]) is not None), cfg["brands"][0])
+    shown = series[focus]
+    print(f"\n{focus} weekly (after bot filtering):")
+    print(shown[["negative", "positive", "z_negative", "z_positive", "status", "driver"]].round(1).to_string())
 
-    first = first_sustained_alert(nova["flag"])
+    first = first_sustained_alert(shown["flag"])
     if first is None:
-        print("\nNo sustained Nova alert found.")
+        print(f"\nNo sustained {focus} alert found.")
     else:
-        print(f"\nFirst sustained Nova alert: {first.date()}")
+        print(f"\nFirst sustained {focus} alert: {first.date()}")
         for name, frame in [("after filtering ", kept), ("before filtering", scored)]:
-            w = weekly_distribution(frame, "Nova", cfg=cfg)
+            w = weekly_distribution(frame, focus, cfg=cfg)
             pre, post = w.loc[w.index < first, "negative"].mean(), w.loc[w.index >= first, "negative"].mean()
             print(f"  {name}: negative % {pre:.1f} -> {post:.1f}  (shift {post - pre:+.1f} pts)")
     return allres
