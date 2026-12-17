@@ -67,3 +67,18 @@ Likely questions:
 - What stops one brand seeing another? A server-side check on every route, covered by tests that include a walk over every route.
 - What do other brands see of me? Headline numbers only.
 - What is missing? Password reset, two-factor sign-in, and HTTPS in the demo setup.
+
+## Real data (Yelp), about 2 minutes
+
+1. Stop the API, set `BRANDLENS_CONFIG=config/yelp.yaml` on the same command line as `uvicorn`, and start it again.
+2. Sign in as the platform admin: the sidebar says the data is real Yelp reviews, and the brand picker lists the chains.
+3. Overview: the period covered, the weekly shares, and any flagged weeks. Open Trends and the Explanations page for the words behind a flagged week.
+4. Bot filtering shows as off, with the reason on its page.
+5. Go back to the demo data by starting the API without the variable.
+
+Likely questions:
+- Why Yelp? It is the free dataset with a long timeline, brands, and labels (star ratings). Social-media datasets with all of those are not openly available.
+- Why is bot filtering off? Yelp has no bot labels, so the filter has nothing to learn from. The bot experiment is on the demo data, where the bots are known.
+- How were the sentiment labels made? From star ratings: 1-2 negative, 3 neutral, 4-5 positive. A 3-star review can read either way, so accuracy on this data is lower than on the demo data.
+- How many false alarms does the drift detector give? About 2% of weeks on pure noise with the steadier setting (about 5% with the original), measured by a script in the repository. Flags are prompts to look.
+- Can the Yelp data be shared? No. Yelp's terms forbid redistribution, so it stays local and out of git.

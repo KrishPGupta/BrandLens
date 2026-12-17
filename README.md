@@ -136,3 +136,24 @@ Known limits: there is no password reset, email verification or two-factor sign-
 ## Credits
 
 Photographs on the website are from Unsplash (hero image by jay-openiano, feature tiles by ilgmyzin).
+
+## Real data: the Yelp Open Dataset
+
+The demo data is synthetic, so its bots and its drift are known. For a real case study the project also runs on Yelp reviews.
+The dataset is chosen by the `BRANDLENS_CONFIG` environment variable, which the pipeline, the API and the account tool all read:
+
+    export BRANDLENS_CONFIG=config/yelp.yaml
+    python -m src.data.yelp_adapter --yelp-dir ~/yelp_dataset/Yelp-JSON/yelp_dataset.tar --list-brands
+    python -m src.data.yelp_adapter --yelp-dir ~/yelp_dataset/Yelp-JSON/yelp_dataset.tar \
+        --brands "Chipotle Mexican Grill:Chipotle" Starbucks "McDonald's" --start 2015-01-01 --end 2019-12-31
+    python -m src.pipeline
+    python -m uvicorn api.main:app --port 8000
+
+    unset BRANDLENS_CONFIG        # back to the demo data
+
+- A brand is a restaurant chain (every Yelp business with that name). Labels come from the star rating: 1-2 negative, 3 neutral, 4-5 positive.
+- The adapter reads the downloaded `.tar` in place, so the roughly 9 GB of JSON never has to be unpacked.
+- The Yelp files and everything built from their text stay out of git: Yelp's terms forbid redistribution, and `data/` and `reports/yelp/explanations.csv` are ignored.
+- Bot filtering is off for this dataset, because there are no bot labels. The bot experiment is on the demo data, where the bots are known.
+- Long weekly series use a 26-week baseline and a steadier drift setting (see `docs/architecture.md`). `python -m scripts.drift_false_alarms` reproduces the numbers quoted there.
+- `python -m tests.yelp_mock ~/mock_yelp` writes files shaped like Yelp's, for a dry run. Data built from them is labelled MOCK in the dashboard.

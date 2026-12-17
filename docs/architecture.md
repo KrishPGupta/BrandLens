@@ -69,3 +69,19 @@ See README.md. Order of start-up for a demo: local model (optional), API, dashbo
 - A brand admin reaches a brand's routes only if that brand is on their account. The check runs on the server, not only in the interface. An explained post is matched to its brand before it is returned.
 - `/api/compare` returns headline numbers for the other brands and never their alerts, explained posts, summaries or bot details. `compare.anonymize_others` shows them as Brand A, Brand B.
 - Sessions use a random token in an `httpOnly`, `SameSite=Lax` cookie; only its SHA-256 hash is stored. Passwords use scrypt with a per-user salt. Five failed sign-ins lock an email for 15 minutes.
+
+## Datasets and the drift detector
+
+- `load_config()` uses an explicit path, else `$BRANDLENS_CONFIG`, else `config/config.yaml`. Each config names its own folders (data, models, reports and database), so the demo data and the Yelp data never overwrite each other. The accounts database is shared.
+- `bot.enabled: false` keeps every post and skips the bot classifier. The API reports `bot_filter_enabled` and a `data_label` from `/api/config`, and the dashboard hides bot figures and says why. Data built from the test generator is always labelled as mock.
+- The drift detector compares each week with a baseline of the previous `window` weeks that were not flagged. On pure random noise this method raises false flags, so `blip_return` is available: a flagged week followed by a normal week goes back into the baseline, and two or more flagged weeks in a row stay out, so a real shift cannot become the new normal. The Yelp config uses a 26-week window with `blip_return`; the demo config keeps the original settings so its results do not change.
+- Measured by `python -m scripts.drift_false_alarms` (300 simulated 60-week series, no real change anywhere, and a +8 point shift in negative posts at week 40):
+
+| posts a week | setting | false flags per week | false sustained alert | real shift caught |
+|---|---|---|---|---|
+| 120 | original, 12 weeks | 4.6% | 20.7% | 95.0% |
+| 120 | 26 weeks, `blip_return` | 1.9% | 5.7% | 90.7% |
+| 300 | original, 12 weeks | 4.4% | 16.7% | 99.3% |
+| 300 | 26 weeks, `blip_return` | 1.9% | 4.3% | 100.0% |
+
+  The steadier setting costs a little sensitivity at 120 posts a week and none at 300. Flags are prompts to look, not verdicts.
