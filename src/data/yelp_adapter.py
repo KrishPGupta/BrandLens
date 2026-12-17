@@ -17,10 +17,12 @@ written, account age at review time) is kept for completeness; the bot filter is
 import argparse
 import hashlib
 import hmac
+import io
 import json
 import re
 import secrets
 import sys
+import tarfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -37,8 +39,29 @@ def _norm(name):
     return name.replace("\u2019", "'").strip().lower()
 
 
+class TarMember:
+    """One JSON file inside the Yelp .tar, read in place so the 9 GB never has to be unpacked."""
+
+    def __init__(self, tar_path, name):
+        self.tar_path, self.name = tar_path, name
+
+    def __str__(self):
+        return f"{self.tar_path}:{self.name}"
+
+
 def _find(folder, kind):
-    hits = sorted(Path(folder).expanduser().glob(f"*{kind}*.json"))
+    folder = Path(folder).expanduser()
+    if folder.is_file():
+        if not tarfile.is_tarfile(folder):
+            sys.exit(f"{folder} is a file but not a .tar archive. Point --yelp-dir at the unpacked folder or at yelp_dataset.tar.")
+        with tarfile.open(folder) as tar:
+            names = [m.name for m in tar.getmembers() if m.isfile() and m.name.endswith(".json") and kind in Path(m.name).name]
+        if not names:
+            sys.exit(f"No *{kind}*.json file inside {folder}.")
+        if len(names) > 1:
+            sys.exit(f"More than one *{kind}*.json file inside {folder}: {names}")
+        return TarMember(folder, names[0])
+    hits = sorted(folder.glob(f"*{kind}*.json"))
     if not hits:
         sys.exit(f"No *{kind}*.json file in {folder}. Unpack the Yelp download there first.")
     if len(hits) > 1:
@@ -47,6 +70,12 @@ def _find(folder, kind):
 
 
 def _stream(path):
+    if isinstance(path, TarMember):
+        with tarfile.open(path.tar_path) as tar:
+            for line in io.TextIOWrapper(tar.extractfile(path.name), encoding="utf-8"):
+                if line.strip():
+                    yield line
+        return
     with open(path, encoding="utf-8") as f:
         for line in f:
             if line.strip():
@@ -189,7 +218,7 @@ def summarize(df):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Convert the Yelp Open Dataset for BrandLens")
-    ap.add_argument("--yelp-dir", required=True, help="folder holding the unpacked Yelp .json files")
+    ap.add_argument("--yelp-dir", required=True, help="folder holding the unpacked Yelp .json files, or the yelp_dataset.tar itself")
     ap.add_argument("--list-brands", action="store_true", help="show the biggest chains and exit")
     ap.add_argument("--top", type=int, default=40)
     ap.add_argument("--brands", nargs="+", help='chains to use: "Yelp name" or "Yelp name:Label"')
