@@ -1,7 +1,7 @@
 import { useBrand } from "../../context/BrandContext";
 import { useDataset } from "../../context/DatasetContext";
 import { useFetch } from "../../lib/api";
-import { fmtWeek, num, pct } from "../../lib/format";
+import { cap, fmtPeriod, num, pct } from "../../lib/format";
 import LineChart from "../../components/dashboard/LineChart";
 import Panel from "../../components/dashboard/Panel";
 import { ErrorNote, Loading, PageHeader, Stat } from "../../components/dashboard/States";
@@ -23,7 +23,7 @@ const SPLIT = [
 
 export default function ComparePage() {
   const { brand } = useBrand();
-  const { botFilter, ready } = useDataset();
+  const { botFilter, ready, unit } = useDataset();
   const { data, error, loading } = useFetch(brand ? `/api/compare?brand=${brand}` : null);
 
   if (!brand || !ready) return <Loading />;
@@ -62,7 +62,7 @@ export default function ComparePage() {
         <div className="space-y-6">
           <div className={`grid gap-5 sm:grid-cols-2 ${botFilter ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
             {RANKS.filter(([key]) => botFilter || key !== "bot_share").map(([key, label, hint]) => (
-              <Stat key={key} value={`${nth(data.ranks[key].rank)} of ${data.ranks[key].of}`} label={label} hint={hint} />
+              <Stat key={key} value={`${nth(data.ranks[key].rank)} of ${data.ranks[key].of}`} label={key === "weeks_flagged" ? `${cap(unit)}s flagged for review` : label} hint={hint} />
             ))}
           </div>
 
@@ -72,7 +72,7 @@ export default function ComparePage() {
                 <caption className="sr-only">Headline numbers for each brand</caption>
                 <thead className="text-xs uppercase tracking-wider text-slate">
                   <tr>
-                    {["Brand", "Posts", "Positive", "Neutral", "Negative", "Bot share", "Weeks flagged", "Latest week"].filter((h) => botFilter || h !== "Bot share").map((h) => (
+                    {["Brand", "Posts", "Positive", "Neutral", "Negative", "Bot share", `${cap(unit)}s flagged`, `Latest ${unit}`].filter((h) => botFilter || h !== "Bot share").map((h) => (
                       <th key={h} scope="col" className="py-2 pr-4 font-semibold">
                         {h}
                       </th>
@@ -94,7 +94,7 @@ export default function ComparePage() {
                       <td className="py-3 pr-4 text-slate">{b.weeks_flagged}</td>
                       <td className="py-3 pr-4">
                         <span className={b.latest.status === "normal" ? "tag" : "tag tag-review"}>{b.latest.status === "normal" ? "Normal" : "Needs review"}</span>{" "}
-                        <span className="text-xs text-slate">{fmtWeek(b.latest.week, true)}</span>
+                        <span className="text-xs text-slate">{fmtPeriod(b.latest.week, unit, true)}</span>
                       </td>
                     </tr>
                   ))}
@@ -104,9 +104,9 @@ export default function ComparePage() {
             <p className="mt-3 text-xs text-slate">{botFilter ? "Percentages exclude posts from suspected bots. " : ""}{data.anonymized ? "Other brands are shown anonymously." : ""}</p>
           </Panel>
 
-          <Panel label="Weekly share of negative posts">
-            <LineChart rows={rows} series={series} label={`Weekly share of negative posts: ${brands.map((b) => b.label).join(", ")}`} />
-            <p className="mt-3 text-xs text-slate">Shaded weeks were flagged for review on your brand.</p>
+          <Panel label={`${cap(unit)}ly share of negative posts`}>
+            <LineChart rows={rows} unit={unit} series={series} label={`${cap(unit)}ly share of negative posts: ${brands.map((b) => b.label).join(", ")}`} />
+            <p className="mt-3 text-xs text-slate">Shaded {unit}s were flagged for review on your brand.</p>
           </Panel>
 
           <Panel label="Sentiment split">

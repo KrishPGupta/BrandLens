@@ -135,7 +135,8 @@ def build_facts(brand, cfg=None):
     facts = {
         "brand": brand,
         "data_is_synthetic": cfg["data"]["source"] == "synthetic",
-        "method": {"baseline_weeks": cfg["drift"]["window"], "z_threshold": cfg["drift"]["z_threshold"]},
+        "method": {"baseline_weeks": cfg["drift"]["window"], "z_threshold": cfg["drift"]["z_threshold"],
+                   "unit": cfg["drift"].get("period", "week")},
         "period": {"first_week": w["week"].iloc[0], "last_week": w["week"].iloc[-1], "weeks": len(w)},
         "drift": drift,
         "bots": bots_facts,

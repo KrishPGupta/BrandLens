@@ -72,7 +72,7 @@ Likely questions:
 
 1. Stop the API, set `BRANDLENS_CONFIG=config/yelp.yaml` on the same command line as `uvicorn`, and start it again.
 2. Sign in as the platform admin: the sidebar says the data is real Yelp reviews, and the brand picker lists the chains.
-3. Overview: the period covered, the weekly shares, and any flagged weeks. Open Trends and the Explanations page for the words behind a flagged week.
+3. Overview: the period covered, the monthly shares, and any flagged months. Open Trends and the Explanations page for the words behind a flagged week.
 4. Bot filtering shows as off, with the reason on its page.
 5. Go back to the demo data by starting the API without the variable.
 

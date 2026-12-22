@@ -30,10 +30,11 @@ sentiment:
   distilbert_name: distilbert-base-uncased
 
 drift:
-  window: 26                 # years of weekly data allow a longer baseline than the 26-week demo series
+  period: month              # one chain has tens of reviews a week: too few for stable weekly shares
+  window: 24                 # two years of monthly baseline (a 12-month one raised false alarms about 2.5 times as often)
   z_threshold: 3.0
-  min_baseline_weeks: 8
-  blip_return: true          # a lone flagged week goes back into the baseline (fewer false alarms)
+  min_baseline_weeks: 12     # counted in periods (months here): the first year is only baseline
+  blip_return: true          # a lone flagged period goes back into the baseline (fewer false alarms)
 
 api:
   cors_origins: ["http://localhost:3000", "http://localhost:5173", "http://localhost:8080"]

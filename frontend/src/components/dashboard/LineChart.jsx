@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fmtWeek } from "../../lib/format";
+import { fmtPeriod } from "../../lib/format";
 
 const W = 760;
 const H = 280;
@@ -29,6 +29,7 @@ export default function LineChart({
   hlines = [],
   flagKey = "flag",
   xKey = "week",
+  unit = "week",
   suffix = "%",
   digits = 1,
   label,
@@ -108,7 +109,7 @@ export default function LineChart({
           {rows.map((r, i) =>
             (i % step === 0 && n - 1 - i >= step * 0.6) || i === n - 1 ? (
               <text key={`x${i}`} x={x(i)} y={H - 10} textAnchor="middle" fontSize="11" fill="var(--color-slate)">
-                {fmtWeek(r[xKey])}
+                {fmtPeriod(r[xKey], unit)}
               </text>
             ) : null
           )}
@@ -130,7 +131,7 @@ export default function LineChart({
             className="pointer-events-none absolute top-0 z-10 w-44 rounded-md bg-ink-950 px-3 py-2 text-xs text-paper shadow-lg"
             style={{ left: `${hx * 100}%`, transform: hx > 0.7 ? "translateX(-105%)" : "translateX(8%)" }}
           >
-            <p className="mb-1 font-semibold">{fmtWeek(hr[xKey], true)}</p>
+            <p className="mb-1 font-semibold">{fmtPeriod(hr[xKey], unit, true)}</p>
             {series.map((s) => (
               <p key={s.key} className="flex justify-between gap-3">
                 <span className="text-paper/70">{s.label}</span>

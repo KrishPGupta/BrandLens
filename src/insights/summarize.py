@@ -13,7 +13,7 @@ _cache = {}
 
 FOCUS_HINT = {
     "overview": "the whole picture for this brand: what changed, whether bots matter, and what to do",
-    "drift": "the weekly shift in sentiment and how strong and how sustained it is",
+    "drift": "the shift in sentiment over time and how strong and how sustained it is",
     "bots": "how bot filtering changes what the data says, and how much was set aside",
     "models": "how reliable the sentiment models are and what their scores do and do not show",
 }
@@ -42,6 +42,11 @@ def _d(iso):
         return str(iso)
 
 
+def _p(iso, unit):
+    """A period start date: '10 Oct 2016' for a week, 'Oct 2016' for a month."""
+    return str(_d(iso)).split(" ", 1)[1] if unit == "month" and " " in str(_d(iso)) else _d(iso)
+
+
 def _sg(x):
     return f"{'+' if x >= 0 else chr(0x2212)}{abs(x):.1f}"
 
@@ -51,36 +56,37 @@ def template_summary(f, focus="overview"):
     b, dr, bo = f["brand"], f["drift"], f["bots"]
     base, rec, first = dr["baseline"], dr["recent"], dr["first_sustained_alert"]
     thr = f["method"]["z_threshold"]
+    u = f["method"].get("unit", "week")
 
     if dr["consecutive_flagged_weeks"] > 0:
         head = f"{b}: sentiment is off its normal range and still flagged"
     elif dr["weeks_flagged"] > 0:
-        head = f"{b}: a shift was flagged earlier, the latest week is back to normal"
+        head = f"{b}: a shift was flagged earlier, the latest {u} is back to normal"
     else:
-        head = f"{b}: sentiment is steady, no weeks flagged"
+        head = f"{b}: sentiment is steady, no {u}s flagged"
 
     if first:
         change = rec["negative"] - base["negative"]
         neg_move = "a rise" if change >= 0 else "a fall"
         pos_move = "rose" if rec["positive"] >= base["positive"] else "fell"
-        summary = (f"From the week of {_d(first)}, negative posts averaged {rec['negative']}% compared with "
+        summary = (f"From the {u} of {_p(first, u)}, negative posts averaged {rec['negative']}% compared with "
                    f"{base['negative']}% before, {neg_move} of {abs(change):.1f} points, while positive posts "
-                   f"{pos_move} from {base['positive']}% to {rec['positive']}%. The latest week ({_d(dr['latest_week']['week'])}) "
+                   f"{pos_move} from {base['positive']}% to {rec['positive']}%. The latest {u} ({_p(dr['latest_week']['week'], u)}) "
                    f"shows {dr['latest_week']['negative']}% negative and {dr['latest_week']['positive']}% positive.")
     else:
-        summary = (f"Over the {f['period']['weeks']} weeks to {_d(f['period']['last_week'])}, negative posts stayed "
+        summary = (f"Over the {f['period']['weeks']} {u}s to {_p(f['period']['last_week'], u)}, negative posts stayed "
                    f"near {base['negative']}% and positive near {base['positive']}%. "
-                   + ("No week moved far enough from its baseline to be flagged."
+                   + (f"No {u} moved far enough from its baseline to be flagged."
                       if dr["weeks_flagged"] == 0 else
-                      f"{dr['weeks_flagged']} week(s) were flagged, but not in a sustained run."))
+                      f"{dr['weeks_flagged']} {u}(s) were flagged, but not in a sustained run."))
 
     pts = []
-    p = f"{dr['weeks_flagged']} of {f['period']['weeks']} weeks were flagged."
+    p = f"{dr['weeks_flagged']} of {f['period']['weeks']} {u}s were flagged."
     if first:
-        p += f" The first sustained alert began the week of {_d(first)}."
+        p += f" The first sustained alert began the {u} of {_p(first, u)}."
     s = dr["strongest_signal"]
     if s and dr["weeks_flagged"]:
-        p += (f" The sharpest week was {_d(s['week'])}, when {s['metric']} posts moved {abs(s['z'])} standard "
+        p += (f" The sharpest {u} was {_p(s['week'], u)}, when {s['metric']} posts moved {abs(s['z'])} standard "
               f"deviations {'above' if s['z'] > 0 else 'below'} their usual level.")
     drift_pt = p
 
@@ -117,19 +123,19 @@ def template_summary(f, focus="overview"):
         watch.append("This is the demo dataset generated for the project, so the figures are illustrative, "
                      "not real customer opinion.")
     if dr["weeks_flagged"] and not first:
-        watch.append("The flagged weeks were isolated rather than sustained, which chance alone can produce.")
+        watch.append(f"The flagged {u}s were isolated rather than sustained, which chance alone can produce.")
     else:
         watch.append(f"Alerts are prompts to look, not verdicts: a threshold of {thr} standard deviations "
-                     "will occasionally flag a normal week.")
+                     f"will occasionally flag a normal {u}.")
     if words_pt:
         watch.append("The word lists come from a small sample of explained posts, so read them as hints.")
 
     if dr["consecutive_flagged_weeks"] > 0:
-        nxt = ["Read a sample of negative posts from the flagged weeks to find what people are reacting to.",
-               f"Check whether a launch, price change, outage or campaign lines up with the week of {_d(first or dr['latest_week']['week'])}.",
-               "Keep watching: every further flagged week makes random variation a less likely explanation."]
+        nxt = [f"Read a sample of negative posts from the flagged {u}s to find what people are reacting to.",
+               f"Check whether a launch, price change, outage or campaign lines up with the {u} of {_p(first or dr['latest_week']['week'], u)}.",
+               f"Keep watching: every further flagged {u} makes random variation a less likely explanation."]
     elif dr["weeks_flagged"]:
-        nxt = ["Compare the flagged week(s) with campaigns or incidents; if nothing explains them, no action is needed yet."]
+        nxt = [f"Compare the flagged {u}(s) with campaigns or incidents; if nothing explains them, no action is needed yet."]
     else:
         nxt = ["No action needed. Check again after the next data refresh."]
 
@@ -140,7 +146,7 @@ def template_summary(f, focus="overview"):
 
     if focus == "drift":
         out["key_points"] = [drift_pt,
-                             f"Each week is compared with the previous {f['method']['baseline_weeks']} normal weeks; "
+                             f"Each {u} is compared with the previous {f['method']['baseline_weeks']} normal {u}s; "
                              f"a move beyond {thr} standard deviations is flagged.",
                              split_pt]
     elif focus == "bots" and not bo.get("enabled", True):

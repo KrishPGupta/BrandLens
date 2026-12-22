@@ -13,3 +13,13 @@ export function fmtMonth(iso) {
   if (Number.isNaN(d.getTime())) return String(iso);
   return d.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
 }
+
+export const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** A period start date: a day for weeks, a month for months. */
+export function fmtPeriod(iso, unit = "week", withYear = false) {
+  if (unit !== "month") return fmtWeek(iso, withYear);
+  const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+}

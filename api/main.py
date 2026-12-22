@@ -101,7 +101,8 @@ def config():
     return {"brands": BRANDS, "labels": LABELS, "drift": CFG["drift"],
             "bot_prob_cutoff": CFG["bot"]["prob_cutoff"], "data_source": CFG["data"]["source"],
             "bot_filter_enabled": bool(CFG["bot"].get("enabled", True)),
-            "data_label": data_label()}
+            "data_label": data_label(),
+            "period_unit": CFG["drift"].get("period", "week")}
 
 
 @secured.get("/api/brands", tags=["meta"])

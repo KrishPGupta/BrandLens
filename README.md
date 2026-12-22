@@ -155,5 +155,6 @@ The dataset is chosen by the `BRANDLENS_CONFIG` environment variable, which the 
 - The adapter reads the downloaded `.tar` in place, so the roughly 9 GB of JSON never has to be unpacked.
 - The Yelp files and everything built from their text stay out of git: Yelp's terms forbid redistribution, and `data/` and `reports/yelp/explanations.csv` are ignored.
 - Bot filtering is off for this dataset, because there are no bot labels. The bot experiment is on the demo data, where the bots are known.
-- Long weekly series use a 26-week baseline and a steadier drift setting (see `docs/architecture.md`). `python -m scripts.drift_false_alarms` reproduces the numbers quoted there.
+- One chain has only tens of reviews a week, which is too few for stable weekly shares, so the Yelp config monitors calendar months with a 24-month baseline and a steadier drift setting (see `docs/architecture.md`). `python -m scripts.drift_false_alarms` reproduces the weekly numbers quoted there.
+- `python -m src.data.yelp_adapter ... --volume` is a read-only check of how many reviews each chain has per year, so the chains and the date window can be chosen on evidence.
 - `python -m tests.yelp_mock ~/mock_yelp` writes files shaped like Yelp's, for a dry run. Data built from them is labelled MOCK in the dashboard.

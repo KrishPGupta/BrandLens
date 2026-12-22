@@ -3,9 +3,16 @@ from src.config import load_config, resolve
 from src.sentiment.predict import predict
 
 
-def add_week(df, col="timestamp"):
+def period_code(cfg):
+    """'W' (Monday-start weeks, the default) or 'M' (calendar months, for data with too few posts a week)."""
+    return "M" if (cfg or {}).get("drift", {}).get("period", "week") == "month" else "W"
+
+
+def add_week(df, col="timestamp", period="W"):
+    """Adds the `week` column: the start date of each post's period. The name is historical; with period 'M' it
+    holds the first day of the month."""
     df = df.copy()
-    df["week"] = pd.to_datetime(df[col]).dt.to_period("W").dt.start_time   # Monday-start weeks
+    df["week"] = pd.to_datetime(df[col]).dt.to_period(period).dt.start_time   # Monday-start weeks, or month starts
     return df
 
 
@@ -18,7 +25,7 @@ def score_posts(cfg=None, model_name="tfidf_lr"):
     df["pred_label"] = pred["label"].values
     df["confidence"] = pred["confidence"].values
     df["model"] = model_name
-    df = add_week(df)
+    df = add_week(df, period=period_code(cfg))
     df.to_csv(resolve(cfg, "processed") / "scored_posts.csv", index=False)
     return df
 
@@ -33,7 +40,7 @@ def weekly_distribution(df, brand, label_col="pred_label", cfg=None):
     n = counts.sum(axis=1)
     pct = counts.div(n, axis=0) * 100
     pct["n"] = n
-    full = pd.date_range(pct.index.min(), pct.index.max(), freq="W-MON")
+    full = pd.date_range(pct.index.min(), pct.index.max(), freq="MS" if period_code(cfg) == "M" else "W-MON")
     pct = pct.reindex(full)
     pct["n"] = pct["n"].fillna(0).astype(int)
     pct.index.name = "week"

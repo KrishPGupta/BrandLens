@@ -199,27 +199,54 @@ def build(yelp_dir, brands, start=None, end=None, max_per_brand=40000, seed=42, 
     return df[COLUMNS]
 
 
-def summarize(df):
-    wk = df.assign(week=df["timestamp"].dt.to_period("W").dt.start_time)
+def volume(source, brands, start=None, end=None):
+    """Read-only: how many reviews each chain has per year, and in its densest four-year stretch per month and per week."""
+    wanted = parse_brands(brands)
+    ids, _ = business_ids(_find(source, "business"), wanted)
+    missing = [yelp for yelp, label in wanted.values() if label not in set(ids.values())]
+    if missing:
+        sys.exit(f"No Yelp business is named {missing}. Run with --list-brands to see exact names.")
+    df = read_reviews(_find(source, "review"), ids, start, end)
+    ts = pd.to_datetime(df["date"])
+    print("\nReviews per year")
+    print(df.assign(year=ts.dt.year).pivot_table(index="year", columns="brand", values="stars", aggfunc="size", fill_value=0).to_string())
+    print(f"\n{'brand':26}{'densest 4 years':>24}{'reviews/month':>15}{'reviews/week':>14}")
+    for brand, g in df.assign(month=ts.dt.to_period("M")).groupby("brand"):
+        m = g.groupby("month").size()
+        m = m.reindex(pd.period_range(m.index.min(), m.index.max(), freq="M"), fill_value=0)
+        roll = m.rolling(48).sum()
+        if roll.notna().any():
+            end_m = roll.idxmax()
+            win = m[end_m - 47: end_m]
+            print(f"{brand[:25]:26}{str(win.index[0]) + ' to ' + str(win.index[-1]):>24}{int(win.median()):>15}{win.median() * 12 / 52:>14.0f}")
+        else:
+            print(f"{brand[:25]:26}{'under 4 years of data':>24}")
+    print("\nStable shares need roughly 150 or more reviews per period: that is the weekly or the monthly figure, whichever clears it.")
+
+
+def summarize(df, period="W"):
+    wk = df.assign(week=df["timestamp"].dt.to_period(period).dt.start_time)
     print(f"\n{'brand':16}{'reviews':>9}  {'first':10}  {'last':10}  {'neg%':>5}{'neu%':>6}{'pos%':>6}  "
-          f"{'weekly n: min':>13}{'p10':>6}{'median':>8}  weeks<100")
+          f"{'n/period: min':>13}{'p10':>6}{'median':>8}  periods<100")
     for brand, g in wk.groupby("brand"):
         n = g.groupby("week").size()
-        full = n.reindex(pd.date_range(n.index.min(), n.index.max(), freq="W-MON"), fill_value=0)
+        full = n.reindex(pd.date_range(n.index.min(), n.index.max(), freq="MS" if period == "M" else "W-MON"), fill_value=0)
         lab = g["label"].value_counts(normalize=True) * 100
         print(f"{brand:16}{len(g):>9}  {g['timestamp'].min():%Y-%m-%d}  {g['timestamp'].max():%Y-%m-%d}  "
               f"{lab.get('negative', 0):>5.1f}{lab.get('neutral', 0):>6.1f}{lab.get('positive', 0):>6.1f}  "
               f"{full.min():>13}{int(full.quantile(0.1)):>6}{int(full.median()):>8}  {(full < 100).sum()}/{len(full)}")
     thin = [b for b, g in wk.groupby("brand") if g.groupby("week").size().median() < 150]
     if thin:
-        print(f"\nThin: {thin} have a median under 150 reviews a week, so weekly shares will be noisy. "
-              "Use a shorter window or raise --max-per-brand.")
+        unit = "month" if period == "M" else "week"
+        print(f"\nThin: {thin} have a median under 150 reviews a {unit}, so {unit}ly shares will be noisy. "
+              "Use more chains, a longer date window, or raise --max-per-brand.")
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Convert the Yelp Open Dataset for BrandLens")
     ap.add_argument("--yelp-dir", required=True, help="folder holding the unpacked Yelp .json files, or the yelp_dataset.tar itself")
     ap.add_argument("--list-brands", action="store_true", help="show the biggest chains and exit")
+    ap.add_argument("--volume", action="store_true", help="show reviews per year for --brands and exit (read-only)")
     ap.add_argument("--top", type=int, default=40)
     ap.add_argument("--brands", nargs="+", help='chains to use: "Yelp name" or "Yelp name:Label"')
     ap.add_argument("--start", help="first review date, YYYY-MM-DD")
@@ -233,6 +260,9 @@ def main(argv=None):
         return
     if not a.brands:
         ap.error("give --brands, or --list-brands to see the choices")
+    if a.volume:
+        volume(a.yelp_dir, a.brands, a.start, a.end)
+        return
     cfg = load_config()
     if cfg["data"]["source"] != "csv" and not a.out:
         sys.exit("The active config uses the demo data. Run:  export BRANDLENS_CONFIG=config/yelp.yaml  and try again.")
@@ -250,7 +280,7 @@ def main(argv=None):
         salt_file.write_bytes(secrets.token_bytes(16))
     df = build(a.yelp_dir, a.brands, a.start, a.end, a.max_per_brand, cfg["data"]["random_seed"], salt_file.read_bytes())
     df.to_csv(out, index=False)
-    summarize(df)
+    summarize(df, "M" if cfg["drift"].get("period") == "month" else "W")
     labels = list(dict.fromkeys(df["brand"]))
     print(f"\nSaved {len(df):,} reviews to {out}")
     if labels != list(cfg["brands"]) and set(labels) != set(cfg["brands"]):

@@ -190,7 +190,7 @@ def check_locked(result, draft):
 
 
 # ---- 6. numbers must sit on the right period ----
-_THIS_WEEK = re.compile(r"\b(latest|current|this|last|previous|prior) week\b")
+_THIS_WEEK = re.compile(r"\b(latest|current|this|last|previous|prior) (?:week|month)\b")
 
 
 def check_period(result, facts):

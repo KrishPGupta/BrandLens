@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useBrand } from "../../context/BrandContext";
 import { useDataset } from "../../context/DatasetContext";
 import { useFetch } from "../../lib/api";
-import { fmtMonth, fmtWeek, num, pct } from "../../lib/format";
+import { cap, fmtMonth, fmtPeriod, num, pct } from "../../lib/format";
 import AiSummary from "../../components/dashboard/AiSummary";
 import LineChart from "../../components/dashboard/LineChart";
 import Panel from "../../components/dashboard/Panel";
@@ -17,7 +17,7 @@ const SEGMENTS = [
 
 export default function OverviewPage() {
   const { brand, offline } = useBrand();
-  const { botFilter, ready: datasetReady } = useDataset();
+  const { botFilter, ready: datasetReady, unit } = useDataset();
   const [withBots, setWithBots] = useState(false);
   const overview = useFetch(brand ? `/api/brands/${brand}/overview?include_bots=${withBots}` : null);
   const trend = useFetch(brand ? `/api/brands/${brand}/trend` : null);
@@ -54,21 +54,22 @@ export default function OverviewPage() {
             ) : (
               <Stat value={<span className="text-xl">{fmtMonth(trend.data.weeks[0]?.week)} to {fmtMonth(latest?.week)}</span>} label="Period covered" />
             )}
-            <Stat value={overview.data.weeks_flagged} label="Weeks flagged for review" hint={`of ${trend.data.weeks.length} weeks`} />
-            <Stat value={<span className="text-2xl">{latest?.flag ? "Needs review" : "Normal"}</span>} label={`Latest week (${fmtWeek(latest?.week, true)})`} />
+            <Stat value={overview.data.weeks_flagged} label={`${cap(unit)}s flagged for review`} hint={`of ${trend.data.weeks.length} ${unit}s`} />
+            <Stat value={<span className="text-2xl">{latest?.flag ? "Needs review" : "Normal"}</span>} label={`Latest ${unit} (${fmtPeriod(latest?.week, unit, true)})`} />
           </div>
 
-          <Panel label="Weekly sentiment" className="mt-6">
+          <Panel label={`${cap(unit)}ly sentiment`} className="mt-6">
             <LineChart
               rows={trend.data.weeks}
+              unit={unit}
               series={[
                 { key: "negative", label: "Negative", color: "var(--color-neg)" },
                 { key: "positive", label: "Positive", color: "var(--color-pos)" },
               ]}
-              label={`Weekly negative and positive share for ${brand}`}
+              label={`${cap(unit)}ly negative and positive share for ${brand}`}
             />
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate">
-              <span>{botFilter ? "Bot-flagged posts are excluded. " : ""}Shaded weeks were flagged for review.</span>
+              <span>{botFilter ? "Bot-flagged posts are excluded. " : ""}Shaded {unit}s were flagged for review.</span>
               <Link to="/dashboard/trends" className="font-medium text-brass-deep underline underline-offset-4">
                 Open the full trend
               </Link>
@@ -104,12 +105,12 @@ export default function OverviewPage() {
             </Panel>
 
             <Panel label="Recent alerts">
-              {recent.length === 0 && <p className="text-sm text-slate">No weeks have been flagged for this brand.</p>}
+              {recent.length === 0 && <p className="text-sm text-slate">No {unit}s have been flagged for this brand.</p>}
               <ul>
                 {recent.map((a) => (
                   <li key={a.week} className="list-row">
                     <div>
-                      <p className="text-sm text-ink-950">Week of {fmtWeek(a.week, true)}</p>
+                      <p className="text-sm text-ink-950">{cap(unit)} of {fmtPeriod(a.week, unit, true)}</p>
                       <p className="text-xs text-slate">{a.driver}</p>
                     </div>
                     <span className="text-sm text-slate">
@@ -119,7 +120,7 @@ export default function OverviewPage() {
                 ))}
               </ul>
               <Link to="/dashboard/trends" className="mt-4 inline-block text-sm font-medium text-brass-deep underline underline-offset-4">
-                See all flagged weeks
+                See all flagged {unit}s
               </Link>
             </Panel>
           </div>

@@ -88,7 +88,8 @@ def test_real_data_runs_through_the_whole_pipeline_with_the_bot_filter_off(yelp_
         cfg["paths"][key] = str(tmp_path / sub)
     cfg["paths"]["db"] = str(tmp_path / "t.db")
     cfg["data"]["csv_path"] = str(tmp_path / "yelp_posts.csv")
-    ya.build(yelp_dir, BRANDS, salt=b"y" * 16).to_csv(cfg["data"]["csv_path"], index=False)
+    long_dir = make_yelp_files(tmp_path / "long", weeks=150, per_week=80, drift_week=100)      # about 35 months: enough for monthly periods
+    ya.build(long_dir, BRANDS, salt=b"y" * 16).to_csv(cfg["data"]["csv_path"], index=False)
 
     run_all(cfg)
 

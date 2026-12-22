@@ -80,7 +80,7 @@ def run(cfg=None):
         res.insert(0, "brand", brand)
         frames.append(res.reset_index())
         wk = [str(w.date()) for w in res.index[res["flag"]]]
-        print(f"{brand}: {len(wk)} weeks flagged of {len(res)} {wk}")
+        print(f"{brand}: {len(wk)} {d.get('period', 'week')}s flagged of {len(res)} {wk}")
     allres = pd.concat(frames, ignore_index=True)
     allres.to_csv(resolve(cfg, "processed") / "weekly_drift.csv", index=False)
     allres[allres["flag"]].to_csv(resolve(cfg, "reports") / "drift_alerts.csv", index=False)
