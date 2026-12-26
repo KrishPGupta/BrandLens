@@ -18,7 +18,7 @@ data:
   label: Real reviews from the Yelp Open Dataset      # shown in the dashboard sidebar
 
 # the labels the adapter writes (--brands "Yelp name:Label"); edit to match what you chose
-brands: [Chipotle, Starbucks, "McDonald's"]
+brands: [Starbucks, "McDonald's", "Dunkin'", Chipotle]
 
 bot:
   enabled: false             # Yelp has no bot labels and no tweet-style account signals, so the filter is off

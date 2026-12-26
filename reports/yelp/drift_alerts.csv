@@ -1,0 +1,2 @@
+week,brand,negative,neutral,positive,n,z_negative,z_positive,flag,driver,status
+2018-12-01,Starbucks,60.43478260869565,1.3043478260869565,38.26086956521739,230,3.1484571468485374,-1.9578004359658614,True,negative up,needs review

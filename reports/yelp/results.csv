@@ -1,0 +1,4 @@
+model,accuracy,precision_macro,recall_macro,f1_macro
+tfidf_lr_val,0.8745,0.7617,0.6878,0.7007
+tfidf_lr,0.8664,0.7285,0.674,0.6821
+distilbert,0.8843,0.7608,0.73,0.7408
